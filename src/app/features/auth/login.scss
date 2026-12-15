@@ -41,6 +41,8 @@ h1 {
 .login-card {
   width: min(100%, 25rem);
 }
+ .back-link { display: inline-flex; align-items: center; gap: .45rem; margin-bottom: 1.5rem; padding: 0; border: 0; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
+.back-link:hover { color: var(--text); }
 h2 {
   margin-bottom: 0.5rem;
   font-size: 2rem;
