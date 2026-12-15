@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Supabase } from '../../core/services/supabase';
+import { Auth } from '../../core/services/auth';
 import { Theme } from '../../core/services/theme';
 
 interface StoreOption {
@@ -39,6 +40,9 @@ interface StoreOption {
           </div>
         }
         <p class="footnote">Cada unidade possui seus próprios usuários, clientes e ordens de serviço.</p>
+      @if (auth.isAuthenticated()) {
+        <button type="button" class="sign-out" (click)="switchAccount()">Sair da conta para usar outro acesso</button>
+      }
       </section>
     </main>
   `,
@@ -46,6 +50,7 @@ interface StoreOption {
 })
 export class StoreSelectionPage {
   readonly theme = inject(Theme);
+  readonly auth = inject(Auth);
   private readonly supabase = inject(Supabase);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -78,8 +83,23 @@ export class StoreSelectionPage {
 
   continueToLogin(store: StoreOption): void {
     const next = this.route.snapshot.queryParamMap.get('next');
+    if (this.auth.isAuthenticated()) {
+      const membership = this.auth.memberships().find((item) => item.companyId === store.company_id);
+      if (membership) {
+        this.auth.selectCompany(store.company_id);
+        void this.router.navigateByUrl(next ?? '/dashboard');
+      } else {
+        this.error.set('Sua conta não está vinculada a esta unidade. Saia da conta e entre com um usuário autorizado.');
+      }
+      return;
+    }
     void this.router.navigate(['/login'], {
       queryParams: { loja: store.company_id, nome: store.label, ...(next ? { next } : {}) },
     });
+  }
+
+  async switchAccount(): Promise<void> {
+    await this.auth.signOut();
+    this.error.set('');
   }
 }
