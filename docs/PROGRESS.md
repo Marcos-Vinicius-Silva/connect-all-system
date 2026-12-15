@@ -104,3 +104,8 @@ A migration `202612150003_lock_company_creation_to_fixed_stores.sql` também foi
 ## Administração central e convites por unidade
 
 A conta `marcos1998souza@hotmail.com` foi cadastrada como administradora central protegida no banco. Ela pode cadastrar e editar lojas e convidar usuários com os perfis Proprietário, Administrador, Técnico e Atendente. Proprietários e administradores locais continuam podendo convidar apenas Técnicos e Atendentes; não podem promover usuários a Proprietário ou Administrador nem administrar outras lojas. A migration `202612150004_platform_admin_and_store_management.sql` foi aplicada no Supabase e a consulta confirmou a conta central e os quatro vínculos de proprietário existentes. A tela Gestão de lojas foi adicionada ao painel, com cadastro e edição das unidades. A tela Equipe passou a oferecer os perfis superiores exclusivamente à conta central. Os convites seguem vinculados a uma loja específica e a aceitação confere o e-mail autenticado.
+
+
+## Identidade visual
+
+Atualizada a marca Connect All System com logotipo vetorial em SVG no menu lateral, na tela de login e na seleção de unidades. Criado favicon SVG com o símbolo de smartphone, engrenagem e chave; o ícone anterior em PNG permanece como fallback.
