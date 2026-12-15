@@ -14,7 +14,7 @@ interface StoreOption {
   template: `
     <main class="store-page">
       <header class="store-header">
-        <div class="brand"><img src="favicon.png" width="42" height="42" alt="" /> <span>Connect All</span></div>
+        <div class="brand"><img src="brand-logo.svg" width="230" height="56" style="width: min(230px, 70vw); height: auto;" alt="Connect All System" /></div>
         <button type="button" class="icon-button" (click)="theme.toggle()" [attr.aria-label]="theme.dark() ? 'Ativar tema claro' : 'Ativar tema escuro'">
           <i class="bi" [class.bi-sun]="theme.dark()" [class.bi-moon-stars]="!theme.dark()" aria-hidden="true"></i>
         </button>
