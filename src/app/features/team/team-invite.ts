@@ -1,4 +1,5 @@
 import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -61,9 +62,12 @@ export class TeamInvitePage {
   readonly auth = inject(Auth);
   private readonly team = inject(Team);
   private readonly router = inject(Router);
-  private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
+  private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly fragment = toSignal(this.route.fragment);
+  private readonly query = toSignal(this.route.queryParamMap);
   readonly token = computed(() => {
-    const value = this.fragment();
+    const value = this.query()?.get('invite') ?? this.fragment();
     return value && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value) ? value : null;
   });
   readonly registering = signal(false);
@@ -85,7 +89,10 @@ export class TeamInvitePage {
     this.busy.set(true);
     this.feedback.set(null);
     try {
-      if (this.registering() && !(await this.team.register(email.trim(), password))) {
+      if (
+        this.registering() &&
+        !(await this.team.register(email.trim(), password, this.emailConfirmationUrl()))
+      ) {
         this.registering.set(false);
         this.form.controls.password.reset();
         this.feedback.set({
@@ -105,6 +112,14 @@ export class TeamInvitePage {
       this.busy.set(false);
     }
     await this.accept();
+  }
+
+  private emailConfirmationUrl(): string {
+    const origin = this.document.defaultView?.location.origin ?? this.document.baseURI;
+    const url = new URL('/convite', origin);
+    const token = this.token();
+    if (token) url.searchParams.set('invite', token);
+    return url.toString();
   }
 
   async accept(): Promise<void> {
