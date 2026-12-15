@@ -6,6 +6,7 @@ export type TeamRole = CompanyRole;
 
 export interface TeamMember {
   user_id: string;
+  full_name: string;
   email: string;
   role: CompanyRole;
   enabled: boolean;
@@ -13,6 +14,7 @@ export interface TeamMember {
 
 export interface TeamInvite {
   token: string;
+  full_name: string;
   email: string;
   role: TeamRole;
   expires_at: string;
@@ -32,10 +34,11 @@ export class Team {
     return { members: members.data ?? [], invites: invites.data ?? [] };
   }
 
-  async invite(company: string, email: string, role: TeamRole): Promise<void> {
+  async invite(company: string, fullName: string, email: string, role: TeamRole): Promise<void> {
     const { error } = await this.client.rpc('create_company_invite', {
       target_company: company,
       invite_email: email,
+      invite_full_name: fullName,
       invite_role: role,
     });
     if (error) throw error;
