@@ -1,0 +1,234 @@
+:host {
+  display: grid;
+  gap: 1rem;
+  max-width: 50rem;
+  margin-inline: auto;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: 0.75rem;
+}
+
+.assignment-form {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.assignment-form :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+p,
+h1,
+h2,
+h3,
+ol {
+  margin-block: 0;
+}
+
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+select,
+textarea,
+button {
+  min-height: 2.75rem;
+  font: inherit;
+}
+
+button {
+  justify-self: start;
+}
+
+ol {
+  padding-inline-start: 1.5rem;
+}
+
+li {
+  padding-block: 0.5rem;
+}
+
+time,
+.actor {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .card {
+    padding: 1.5rem;
+  }
+}
+
+.detail-screen {
+  display: grid;
+  gap: 1rem;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.detail-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.service-order-receipt,
+.service-order-label {
+  display: none;
+}
+
+@media print {
+  .detail-screen {
+    display: none;
+  }
+
+  .service-order-receipt {
+    display: block;
+    padding: 0.5cm;
+    color: #000;
+  }
+
+  :host([data-print-label]) .service-order-receipt {
+    display: none;
+  }
+
+  :host([data-print-label]) .service-order-label {
+    display: block;
+    width: 62mm;
+    max-width: 100%;
+    border: 1px solid #000;
+    padding: 3mm;
+    color: #000;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+  }
+
+  .service-order-label strong {
+    display: block;
+    font-size: 18pt;
+  }
+
+  .label-qr {
+    display: block;
+    width: 30mm;
+    height: 30mm;
+    max-width: 100%;
+    margin-block: 1mm;
+  }
+
+  dt {
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.repair-summary {
+  background: var(--surface);
+}
+
+.repair-summary-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.repair-summary-grid > div {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.repair-summary-grid h3 {
+  font-size: 1rem;
+}
+
+.repair-summary-grid button {
+  justify-self: start;
+}
+
+@media (min-width: 40rem) {
+  .repair-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.detail-section:not([hidden]) {
+  display: grid;
+  gap: 1rem;
+}
+
+.overview-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.overview-fields dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.overview-fields dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.section-nav [aria-pressed='true'],
+.primary-action {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.primary-action {
+  border-width: 2px;
+}
+.final-report-form {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.final-report-form textarea {
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}

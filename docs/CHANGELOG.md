@@ -1,0 +1,106 @@
+# Histórico de alterações
+
+## Fundação
+
+- Criação da aplicação Connect All System com Angular e SCSS.
+- Adição do painel inicial, do login visual e do layout administrativo.
+- Configuração de temas, SDK Supabase, ESLint, Prettier e testes de rotas.
+
+## Etapa 2
+
+- Implementação de login real, sessão persistida e logout pelo Supabase.
+- Proteção das rotas administrativas e seleção da empresa ativa pelo usuário.
+- Criação da migration de empresas, perfis, vínculos, RLS e criação segura da empresa inicial.
+- Fluxo de cadastro da primeira empresa para usuários autenticados sem vínculo.
+- Migration corretiva dos privilégios das tabelas para o role autenticado e recarga do cache do PostgREST.
+
+## Etapa 3
+
+- Cadastro rápido de clientes com nome, telefone e e-mail opcional.
+- Busca por nome ou telefone e link direto para WhatsApp.
+- Migration de clientes com isolamento por empresa, RLS e duplicidade de telefone por empresa.
+- CPF ou CNPJ com máscara, validação algorítmica e documento único por empresa.
+
+## Etapa 4
+
+- Criação de ordens de serviço vinculadas a um cliente da empresa ativa.
+- Numeração única por empresa, status inicial aberto e histórico de criação.
+- Migration com contadores, RLS e vínculo composto entre empresa e cliente.
+- Cadastro de cliente com abertura direta da OS vinculada.
+- Busca escrita de cliente por nome, telefone, CPF ou CNPJ.
+- Fotos antes/depois em bucket privado e registro vinculado à OS.
+
+- Adicionada tela de detalhes da ordem de serviço, com mudança de status e histórico auditável.
+- Aplicada e verificada no Supabase a migration de status da ordem de serviço.
+- Adicionadas opções de escolher imagem ou tirar foto na criação da OS.
+- Adicionados indicadores de ordens no painel, atalhos por status e busca combinada na listagem de OS.
+- Adicionados mensagem de status para WhatsApp e comprovante imprimível nos detalhes da OS.
+- Adicionado quadro responsivo de ordens por status, com contagem por etapa e acesso aos detalhes.
+- Adicionados ordenação por antiguidade e retorno à consulta anterior dos detalhes da OS.
+- Adicionada conferência opcional do aparelho na abertura da OS.
+- Movidos os formulários de novo cliente e nova OS para modais. Migration de conferência aplicada no Supabase.
+- Adicionadas etiqueta de bancada e busca de OS pelo aparelho.
+- Atualizados o tema neutro, a navegação para celular e o atalho para OS aguardando aprovação.
+
+## Acompanhamento da OS pelo cliente
+
+- Adicionada consulta pública do status da OS e da previsão opcional de retirada, com link próprio para compartilhamento pelo WhatsApp.
+- Adicionada migration com token por OS, controle de acesso por loja e retorno público limitado à loja, ao número da OS, ao status e à previsão.
+- Migration de acompanhamento aplicada no Supabase em 08/12/2026, com validação das permissões e do retorno para token inválido.
+
+## Orçamento com aprovação online
+
+- Orçamento da OS com itens em BRL, alternativa de peça similar, consulta pública com token e compartilhamento pelo WhatsApp.
+- Histórico de revisões e registro de aprovação ou recusa, com escolhas e total aprovado calculado no banco.
+- Migration de orçamentos aplicada no Supabase em 08/12/2026, com validação das permissões e do retorno para token inválido.
+
+## Posição das notificações
+
+- Alertas do sistema agora aparecem no canto inferior esquerdo, inclusive nos formulários em diálogo.
+
+## Responsável e prazo de conclusão
+
+- Adicionados responsável, prazo interno de conclusão e filtros de fila por responsável e atraso.
+- Criada migration com vínculo do responsável à própria loja, validação de permissões e proteção contra sobrescrita de alterações concorrentes.
+- Migration de responsável e prazo aplicada ao Supabase em 08/12/2026, com validação do vínculo com a loja e das permissões.
+
+## Estoque de peças e compras
+
+- Cadastro de peças com saldo físico, reservado e disponível, nível mínimo e filtro de estoque baixo.
+- Pedidos de fornecedor com vários itens, previsão de chegada e registro de recebimento ou cancelamento.
+- Reservas por OS e movimentações transacionais de ajuste, baixa, liberação e estorno.
+- Migration de estoque e compras aplicada ao Supabase em 08/12/2026, com validação das permissões, do gatilho da OS e da abertura da página de estoque.
+
+## Pagamentos e saldo a receber
+
+- Adicionados sinal, pagamentos parciais, saldo pendente e histórico de recebimentos e estornos por OS.
+- Migration aplicada ao Supabase em 08/12/2026 com leitura conferida na interface.
+
+## Aceite na entrada e na retirada
+
+- Adicionados links independentes de aceite de entrada e retirada, com confirmação por nome e data.
+- Migration aplicada no Supabase em 08/12/2026 e leitura conferida na tela de detalhes da OS.
+
+## Retorno em garantia
+
+- Adicionada a abertura de OS de retorno com vínculo à original e consulta aos históricos das ordens.
+- Migration aplicada no Supabase em 09/12/2026 com validação das permissões e dos vínculos.
+
+## Relatórios de operação
+
+- Adicionada consulta por período com indicadores de entrega, garantia e fila técnica, com exportação em CSV.
+- Migration de relatórios aplicada ao Supabase em 09/12/2026.
+
+## Leitura da etiqueta na bancada
+
+- Adicionado QR code à etiqueta de bancada com abertura da OS após login.
+
+## Apresentação da fila de OS
+
+- Atualizado o cabeçalho da lista de ordens com descrição da tela e atalho destacado para nova OS.
+- Incluído resumo responsivo de ordens em andamento, prontas para retirada, atrasadas e sem responsável.
+- Melhorada a navegação horizontal pelas filas em telas pequenas.
+- Reorganizado o cadastro de OS em uma etapa inicial de seleção de cliente e uma etapa de dados do atendimento, com navegação para frente e para trás.
+- Adicionada auditoria de OS por período, escopo da listagem e agrupamento por status/responsável, com exportação CSV e impressão para PDF restrita a proprietários e administradores.
+- Ampliado o fluxo de abertura da OS com cadastro rápido de cliente e aparelhos vinculados, conferência física, fotos e laudo final editável.
+- Tornados opcionais telefone, documento e e-mail no cadastro; migration criada para aparelhos, vínculo com OS e laudo final (pendente de aplicação no Supabase).

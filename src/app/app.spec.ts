@@ -1,24 +1,81 @@
 import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from './app.routes';
+import { OrderTracking } from './core/services/order-tracking';
+import { AlertStack } from './shared/alert-stack';
 
-describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-    })
-      .compileComponents();
+describe('Rotas da Etapa 2', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
+
+  it('protege o painel inicial sem uma sessão', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+  it('exibe o formulário de login habilitado', async () => {
+    const harness = await RouterTestingHarness.create('/login');
+    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('input[type=password]')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('form button')?.textContent).toContain(
+      'Entrar',
+    );
   });
 
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, connect-all-system');
+  it('protege a página de clientes sem uma sessão', async () => {
+    const harness = await RouterTestingHarness.create('/clientes');
+    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+  });
+
+  it('protege a página de ordens sem uma sessão', async () => {
+    const harness = await RouterTestingHarness.create('/ordens');
+    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+  });
+
+  it('protege o cadastro da primeira empresa sem uma sessão', async () => {
+    const harness = await RouterTestingHarness.create('/criar-empresa');
+    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+  });
+});
+
+describe('Acompanhamento público da OS', () => {
+  const token = '11111111-1111-4111-8111-111111111111';
+  const lookup = vi.fn(async () => ({
+    company_name: 'Loja de Teste',
+    order_number: 42,
+    status: 'em_reparo',
+    pickup_on: '2026-12-10',
+  }));
+
+  beforeEach(() => {
+    lookup.mockClear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: OrderTracking, useValue: { lookup } }],
+    });
+  });
+
+  it('mostra etapa e previsão sem exigir login', async () => {
+    const harness = await RouterTestingHarness.create(`/acompanhar#${token}`);
+    await harness.fixture.whenStable();
+
+    expect(lookup).toHaveBeenCalledWith(token);
+    expect(harness.routeNativeElement?.textContent).toContain('OS 00042');
+    expect(harness.routeNativeElement?.textContent).toContain('Em reparo');
+    expect(harness.routeNativeElement?.querySelector('time')?.textContent).toBe('10/12/2026');
+  });
+
+  it('não consulta o banco com um token inválido', async () => {
+    const harness = await RouterTestingHarness.create('/acompanhar#invalido');
+    await harness.fixture.whenStable();
+
+    expect(lookup).not.toHaveBeenCalled();
+    const stack = TestBed.createComponent(AlertStack);
+    stack.detectChanges();
+    const notifications: HTMLElement = stack.nativeElement;
+    expect(notifications.textContent).toContain('Confira o link recebido');
+    notifications.querySelector('button')?.click();
+    await harness.fixture.whenStable();
+    stack.detectChanges();
+    expect(notifications.textContent).not.toContain('Confira o link recebido');
   });
 });

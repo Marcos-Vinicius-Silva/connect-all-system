@@ -1,0 +1,444 @@
+import { Injectable, inject } from '@angular/core';
+import { Supabase } from './supabase';
+
+export type ServiceOrderStatus =
+  | 'aberta'
+  | 'em_diagnostico'
+  | 'aguardando_aprovacao'
+  | 'em_reparo'
+  | 'pronta'
+  | 'entregue'
+  | 'cancelada';
+
+export const serviceOrderStatusLabels: Record<ServiceOrderStatus, string> = {
+  aberta: 'Aberta',
+  em_diagnostico: 'Em diagnóstico',
+  aguardando_aprovacao: 'Aguardando aprovação',
+  em_reparo: 'Em reparo',
+  pronta: 'Pronta',
+  entregue: 'Entregue',
+  cancelada: 'Cancelada',
+};
+
+export const serviceOrderTransitions: Record<ServiceOrderStatus, readonly ServiceOrderStatus[]> = {
+  aberta: ['em_diagnostico', 'cancelada'],
+  em_diagnostico: ['aguardando_aprovacao', 'em_reparo', 'cancelada'],
+  aguardando_aprovacao: ['em_diagnostico', 'em_reparo', 'cancelada'],
+  em_reparo: ['pronta', 'cancelada'],
+  pronta: ['em_reparo', 'entregue', 'cancelada'],
+  entregue: [],
+  cancelada: [],
+};
+
+export interface ServiceOrderHistoryEntry {
+  id: string;
+  previous_status: ServiceOrderStatus | null;
+  new_status: ServiceOrderStatus;
+  changed_by: string;
+  changed_at: string;
+  observations: string | null;
+}
+
+export interface OrderAssignee {
+  user_id: string;
+  display_name: string;
+  assignable: boolean;
+}
+
+export interface OrderAssignment {
+  assigned_to: string | null;
+  completion_due_on: string | null;
+}
+
+export interface ServiceOrderDetails {
+  order: ServiceOrder;
+  history: ServiceOrderHistoryEntry[];
+}
+
+export const intakeItems = [
+  { key: 'power', label: 'Liga normalmente' },
+  { key: 'screen', label: 'Tela e toque' },
+  { key: 'charging', label: 'Carregamento' },
+] as const;
+
+export type IntakeCheck = 'ok' | 'fault';
+export type IntakeChecks = Partial<Record<(typeof intakeItems)[number]['key'], IntakeCheck>>;
+
+export interface OrderIntake {
+  deviceModel: string;
+  deviceId: string | null;
+  accessories: string;
+  checks: IntakeChecks;
+  finalReport: string;
+}
+
+interface ServiceOrderPhotoRow {
+  photo_type: 'antes' | 'depois';
+  storage_path: string;
+}
+
+interface ServiceOrderRow extends OrderAssignment {
+  id: string;
+  number: number;
+  status: ServiceOrderStatus;
+  problem_description: string;
+  internal_notes: string | null;
+  device_model?: string | null;
+  device_id?: string | null;
+  final_report?: string | null;
+  received_accessories?: string | null;
+  intake_checks?: IntakeChecks;
+  created_at: string;
+  service_order_photos?: ServiceOrderPhotoRow[];
+  clients:
+    | { id: string; name: string; phone: string | null }
+    | Array<{ id: string; name: string; phone: string | null }>
+    | null;
+}
+
+export interface ServiceOrder extends OrderAssignment {
+  id: string;
+  number: number;
+  status: ServiceOrderStatus;
+  problem_description: string;
+  internal_notes: string | null;
+  device_model?: string | null;
+  device_id?: string | null;
+  final_report?: string | null;
+  received_accessories?: string | null;
+  intake_checks?: IntakeChecks;
+  created_at: string;
+  photo_urls: {
+    antes: string | null;
+    depois: string | null;
+  };
+  clients: {
+    id: string;
+    name: string;
+    phone: string | null;
+  } | null;
+}
+
+export interface ServiceOrderAuditRow {
+  id: string;
+  number: number;
+  status: ServiceOrderStatus;
+  problem_description: string;
+  device_model?: string | null;
+  created_at: string;
+  assigned_to: string | null;
+  completion_due_on: string | null;
+  clients: { name: string; phone: string | null } | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ServiceOrders {
+  private readonly supabase = inject(Supabase);
+
+  async oldestActive(
+    companyId: string,
+  ): Promise<Pick<ServiceOrder, 'id' | 'number' | 'device_model' | 'status' | 'created_at'>[]> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+
+    const { data, error } = await client
+      .from('service_orders')
+      .select('id, number, device_model, status, created_at')
+      .eq('company_id', companyId)
+      .not('status', 'in', '(entregue,cancelada)')
+      .order('created_at')
+      .order('number')
+      .limit(5);
+    if (error) throw new Error('Não foi possível carregar as ordens mais antigas.');
+    return data ?? [];
+  }
+
+  async countByStatus(companyId: string, status: ServiceOrderStatus): Promise<number> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+
+    const { count, error } = await client
+      .from('service_orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', companyId)
+      .eq('status', status);
+    if (error || count === null) throw new Error('Não foi possível carregar o indicador.');
+    return count;
+  }
+
+  list(companyId: string): Promise<ServiceOrder[]> {
+    return this.fetchOrders(companyId);
+  }
+
+  async listForAudit(
+    companyId: string,
+    period: { start: string; end: string; allTime?: boolean },
+  ): Promise<ServiceOrderAuditRow[]> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const start = new Date(`${period.start}T00:00:00-03:00`).toISOString();
+    const nextDay = new Date(`${period.end}T00:00:00-03:00`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const endExclusive = nextDay.toISOString();
+    const rows: ServiceOrderAuditRow[] = [];
+    const pageSize = 1000;
+    let offset = 0;
+
+    while (true) {
+      let query = client
+        .from('service_orders')
+        .select(
+          'id, number, status, problem_description, device_model, created_at, assigned_to, completion_due_on, clients(name, phone)',
+        )
+        .eq('company_id', companyId)
+        .order('created_at', { ascending: true })
+        .order('number', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (!period.allTime) query = query.gte('created_at', start).lt('created_at', endExclusive);
+
+      const { data, error } = await query;
+      if (error) throw new Error('Não foi possível gerar a auditoria das ordens.');
+      const page = (data ?? []) as unknown as Array<
+        Omit<ServiceOrderAuditRow, 'clients'> & {
+          clients: ServiceOrderAuditRow['clients'] | ServiceOrderAuditRow['clients'][];
+        }
+      >;
+      rows.push(
+        ...page.map((row) => ({
+          ...row,
+          clients: Array.isArray(row.clients) ? (row.clients[0] ?? null) : row.clients,
+        })),
+      );
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
+
+    return rows;
+  }
+
+  async details(companyId: string, orderId: string): Promise<ServiceOrderDetails | null> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a conexão com o Supabase.');
+    }
+
+    const [order] = await this.fetchOrders(companyId, orderId);
+    if (!order) return null;
+
+    const { data, error } = await client
+      .from('service_order_status_history')
+      .select('id, previous_status, new_status, changed_by, changed_at, observations')
+      .eq('service_order_id', order.id)
+      .order('changed_at', { ascending: false })
+      .order('id');
+
+    if (error) {
+      throw new Error('Não foi possível carregar o histórico da ordem de serviço.');
+    }
+
+    return { order, history: (data ?? []) as ServiceOrderHistoryEntry[] };
+  }
+
+  async changeStatus(
+    companyId: string,
+    order: ServiceOrder,
+    status: ServiceOrderStatus,
+    observations: string,
+  ): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a conexão com o Supabase.');
+    }
+
+    const { error } = await client.rpc('change_service_order_status', {
+      target_company_id: companyId,
+      target_order_id: order.id,
+      expected_status: order.status,
+      target_status: status,
+      target_observations: observations.trim() || null,
+    });
+
+    if (error) {
+      throw new Error(
+        error.code === 'P0001' ? error.message : 'Não foi possível atualizar o status.',
+      );
+    }
+  }
+
+  async listAssignees(company: string): Promise<OrderAssignee[]> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('list_order_assignees', { company });
+    if (error) throw new Error('Não foi possível consultar os responsáveis.');
+    return data ?? [];
+  }
+
+  async saveAssignment(
+    company: string,
+    order: ServiceOrder,
+    assignment: OrderAssignment,
+  ): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { error } = await client.rpc('save_order_assignment', {
+      company,
+      order_ref: order.id,
+      assignee: assignment.assigned_to,
+      due_on: assignment.completion_due_on,
+      expected_assignee: order.assigned_to,
+      expected_due_on: order.completion_due_on,
+    });
+    if (error) {
+      throw new Error(
+        error.code === 'P0001' ? error.message : 'Não foi possível salvar o responsável e o prazo.',
+      );
+    }
+  }
+
+  async saveFinalReport(
+    company: string,
+    orderId: string,
+    expectedReport: string | null,
+    report: string,
+  ): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { error } = await client.rpc('save_order_final_report', {
+      target_company_id: company,
+      target_order_id: orderId,
+      expected_report: expectedReport,
+      target_report: report.trim() || null,
+    });
+    if (error) throw new Error(error.code === 'P0001' ? error.message : 'Não foi possível salvar o laudo final.');
+  }
+
+  private async fetchOrders(companyId: string, orderId?: string): Promise<ServiceOrder[]> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a conexão com o Supabase.');
+    }
+
+    const query = client
+      .from('service_orders')
+      .select(
+        orderId
+          ? '*, clients(id, name, phone), service_order_photos(photo_type, storage_path)'
+          : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
+      )
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false });
+    const { data, error } = await (orderId ? query.eq('id', orderId) : query);
+
+    if (error) {
+      throw new Error('Não foi possível carregar as ordens de serviço.');
+    }
+
+    const rows = (data ?? []) as unknown as ServiceOrderRow[];
+    const allPaths = rows.flatMap((row) =>
+      (row.service_order_photos ?? []).map((photo) => photo.storage_path),
+    );
+
+    const signedUrls = allPaths.length
+      ? await client.storage.from('service-order-photos').createSignedUrls(allPaths, 3600)
+      : null;
+    const urlByPath = new Map(
+      (signedUrls?.data ?? []).map((item, index) => [allPaths[index], item.signedUrl ?? null]),
+    );
+
+    return rows.map((row) => {
+      const photos = row.service_order_photos ?? [];
+      return {
+        ...row,
+        clients: Array.isArray(row.clients) ? (row.clients[0] ?? null) : row.clients,
+        photo_urls: {
+          antes:
+            urlByPath.get(
+              photos.find((photo) => photo.photo_type === 'antes')?.storage_path ?? '',
+            ) ?? null,
+          depois:
+            urlByPath.get(
+              photos.find((photo) => photo.photo_type === 'depois')?.storage_path ?? '',
+            ) ?? null,
+        },
+      };
+    });
+  }
+
+  async create(
+    companyId: string,
+    clientId: string,
+    problemDescription: string,
+    internalNotes: string,
+    intake?: OrderIntake,
+  ): Promise<string> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a conexão com o Supabase.');
+    }
+
+    const args = {
+      target_company_id: companyId,
+      target_client_id: clientId,
+      target_problem_description: problemDescription,
+      target_internal_notes: internalNotes.trim() || null,
+    };
+    const { data, error } = await client.rpc('create_service_order_with_details', {
+      ...args,
+      target_device_id: intake?.deviceId ?? null,
+      target_device_model: intake?.deviceModel.trim() ?? null,
+      target_received_accessories: intake?.accessories.trim() ?? null,
+      target_intake_checks: intake?.checks ?? {},
+      target_final_report: intake?.finalReport.trim() ?? null,
+    });
+
+    if (error) {
+      throw new Error(error.message || 'Não foi possível criar a ordem de serviço.');
+    }
+
+    if (!data) {
+      throw new Error('A OS foi criada, mas não foi possível continuar.');
+    }
+
+    return data as string;
+  }
+
+  async uploadPhotos(
+    companyId: string,
+    orderId: string,
+    beforePhoto: File | null,
+    afterPhoto: File | null,
+  ): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a conexão com o Supabase.');
+    }
+
+    const photos: Array<{ file: File; type: 'antes' | 'depois' }> = [];
+    if (beforePhoto) photos.push({ file: beforePhoto, type: 'antes' });
+    if (afterPhoto) photos.push({ file: afterPhoto, type: 'depois' });
+
+    for (const photo of photos) {
+      const extension = photo.file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const storagePath = `${companyId}/${orderId}/${photo.type}-${crypto.randomUUID()}.${extension}`;
+      const uploaded = await client.storage
+        .from('service-order-photos')
+        .upload(storagePath, photo.file, { upsert: false, contentType: photo.file.type });
+
+      if (uploaded.error) {
+        throw new Error(`Não foi possível enviar a foto ${photo.type}.`);
+      }
+
+      const { error } = await client.from('service_order_photos').insert({
+        company_id: companyId,
+        service_order_id: orderId,
+        photo_type: photo.type,
+        storage_path: storagePath,
+        created_by: (await client.auth.getUser()).data.user?.id,
+      });
+
+      if (error) {
+        throw new Error(`Não foi possível registrar a foto ${photo.type}.`);
+      }
+    }
+  }
+}

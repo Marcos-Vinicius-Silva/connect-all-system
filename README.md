@@ -1,59 +1,27 @@
-# ConnectAllSystem
+# Connect All System
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Sistema web em português do Brasil para assistência técnica de celulares e eletrônicos. Esta versão entrega a Etapa 2, com autenticação e isolamento multiempresa.
 
-## Development server
+## Executar localmente
 
-To start a local development server, run:
+Requer Node.js 24.15 ou superior na série 24 e npm.
 
-```bash
-ng serve
+```sh
+npm ci
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Abra http://localhost:4200/login para entrar. A conta sem empresa é direcionada ao cadastro da primeira empresa. As rotas internas exigem uma sessão válida e vínculo ativo. Clientes podem ser cadastrados em `/clientes` com nome, telefone, CPF ou CNPJ e e-mail opcional. Ao finalizar o cadastro, o sistema abre diretamente uma OS vinculada ao cliente. Ordens também podem ser criadas em `/ordens`, com busca escrita por nome, telefone ou documento e fotos antes/depois.
 
-## Code scaffolding
+## Verificar
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```sh
+npm run build
+npm test -- --watch=false
+npm run lint
+npm run format:check
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+O cliente Supabase usa a configuração em `src/environments/environment.ts`. Preencha com a URL e a chave publicável de um projeto. Aplique a migration em `supabase/migrations/202611270001_create_companies_profiles_memberships.sql` e crie vínculos reais antes de acessar o painel.
 
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Documentação em [docs](docs/). As orientações para desenvolvimento estão em [AGENTS.md](AGENTS.md).

@@ -1,0 +1,120 @@
+.dashboard {
+  max-width: 94rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.heading {
+  margin-bottom: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--page-banner);
+  box-shadow: var(--shadow);
+  color: var(--banner-text);
+}
+h1 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.055em;
+  font-weight: 800;
+}
+p {
+  margin: 0;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.metric {
+  display: block;
+  padding: clamp(0.75rem, 3vw, 1.25rem);
+  color: var(--text);
+  text-decoration: none;
+}
+.metric-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--page-banner);
+  color: var(--accent);
+}
+.metric h2 {
+  font-size: 0.875rem;
+  margin: 0.9rem 0 0.35rem;
+  color: var(--muted);
+}
+.metric p {
+  font-size: 1.75rem;
+  font-weight: 750;
+}
+@media (min-width: 30rem) {
+  .dashboard {
+    padding: clamp(1rem, 4vw, 2.75rem);
+  }
+}
+@media (min-width: 72rem) {
+  .metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.oldest {
+  margin-top: 1rem;
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+}
+
+.queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.queue-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.queue-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.oldest ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oldest li + li {
+  border-top: 1px solid var(--border);
+}
+
+.oldest li a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.35rem;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.oldest li a:hover {
+  background: var(--page-banner);
+}
+
+.heading .muted {
+  color: var(--banner-muted);
+}

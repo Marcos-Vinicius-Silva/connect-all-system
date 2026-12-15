@@ -1,0 +1,89 @@
+# Regras de negócio
+
+O briefing fornecido na abertura do projeto é a fonte de verdade. Esta página registra as regras transversais e remete ao roadmap para a sequência de entregas.
+
+- Cada empresa mantém registros próprios. Usuários acessam seus dados por vínculo e permissão, com validação também no banco.
+- Clientes podem ter vários aparelhos. O nome é obrigatório; telefone, documento e e-mail podem ser completados depois. Evite duplicidades de aparelho por cliente e a coleta de credenciais de desbloqueio.
+- A OS tem numeração única por empresa. Mudanças válidas de status registram responsável, data, status anterior, novo status e observações.
+- Orçamentos vinculam-se à OS. Aprovação gera uma versão preservada. Alterações posteriores exigem revisão rastreável.
+- Acompanhamento público usa token seguro e apresenta apenas os campos autorizados. A comunicação inicial usa links wa.me.
+- Estoque usa transações para entradas, saídas, reservas, ajustes, baixas e estornos.
+- O financeiro suporta pagamentos parciais, controle de duplicidade e histórico de estornos.
+- Garantias respeitam a legislação e vinculam retornos à OS original.
+- Documentos e anexos contêm apenas informações necessárias ao atendimento.
+
+A matriz de permissões, as transições válidas e os critérios de desconto serão detalhados antes da implementação dos respectivos módulos.
+
+## Transições da ordem de serviço
+
+As mudanças de status dependem do perfil na loja. Aguardando aprovação é um status operacional da equipe. A mudança grava o responsável, a data, os dois status e a observação na mesma transação. O cancelamento exige motivo. Entregue e Cancelada encerram o fluxo.
+
+| Status atual          | Próximos status                            |
+| --------------------- | ------------------------------------------ |
+| Aberta                | Em diagnóstico, Cancelada                  |
+| Em diagnóstico        | Aguardando aprovação, Em reparo, Cancelada |
+| Aguardando aprovação  | Em diagnóstico, Em reparo, Cancelada       |
+| Em reparo             | Pronta, Cancelada                          |
+| Pronta                | Em reparo, Entregue, Cancelada             |
+| Entregue ou Cancelada | Nenhum                                     |
+
+O cadastro da OS pode registrar o defeito informado, a conferência de acessórios e testes na entrada, fotos e um laudo final opcional. Proprietários, administradores e técnicos podem revisar o laudo na OS. A OS referencia um aparelho cadastrado para o mesmo cliente e loja.
+
+## Perfis de acesso por loja
+
+| Perfil        | Movimentação de OS                               | Gestão da equipe                                  |
+| ------------- | ------------------------------------------------ | ------------------------------------------------- |
+| Proprietário  | Todas as transições válidas                      | Administra administradores, técnicos e atendentes |
+| Administrador | Todas as transições válidas                      | Administra técnicos e atendentes                  |
+| Técnico       | Diagnóstico, aprovação pendente, reparo e pronta | —                                                 |
+| Atendente     | Registra a entrega de uma OS pronta              | —                                                 |
+
+Todos os perfis ativos podem consultar clientes e ordens da própria loja. A suspensão bloqueia o acesso àquela loja. O primeiro usuário que cadastra uma loja torna-se proprietário. Convites são de uso único, vinculados a um e-mail confirmado e válidos por sete dias.
+
+## Acompanhamento da OS pelo cliente
+
+Qualquer membro ativo da loja pode gerar o link de uma OS em andamento e definir, alterar ou limpar a data estimada de retirada. Atualizar a data mantém o mesmo link. A consulta pública por token mostra a loja, o número, o status atual e a previsão quando aplicável. Para OS entregues ou canceladas, um link já emitido continua exibindo o status final.
+
+## Orçamento com aprovação online
+
+Proprietários, administradores e técnicos podem publicar orçamentos para OS em andamento. Atendentes podem consultar as versões e compartilhar o link. Cada item registra descrição, quantidade e preço unitário em centavos. Uma peça pode incluir um segundo preço unitário para a opção similar. O cliente escolhe a opção por item e aprova ou recusa a versão pelo link. A aprovação registra as escolhas, o total calculado no banco e a data da resposta.
+
+Uma nova publicação cria uma revisão e substitui links ainda pendentes. Versões respondidas preservam os itens e a resposta. Uma OS entregue ou cancelada encerra a possibilidade de responder. A equipe controla o status operacional da OS pelas transições já previstas.
+
+## Responsável e prazo de conclusão
+
+Proprietários e administradores podem definir ou limpar o responsável e o prazo de uma OS em andamento. Podem assumir a ordem proprietários, administradores e técnicos ativos da loja. Uma atribuição existente continua visível quando o responsável fica indisponível. Os membros ativos da loja podem consultar os dados e filtrar a fila.
+
+A previsão de conclusão é interna e usa uma data. Uma ordem está em atraso a partir do dia seguinte ao prazo, no horário de Brasília, enquanto o reparo ainda estiver em aberto. OS prontas, entregues e canceladas ficam fora do filtro de atraso. A previsão de retirada segue o fluxo de acompanhamento do cliente.
+
+## Estoque, reservas e compras
+
+Membros ativos consultam o estoque da própria loja. Proprietários e administradores cadastram e ajustam peças, registram pedidos e recebem ou cancelam compras. Técnicos também podem reservar, baixar e liberar peças de uma OS em andamento. O estorno de uma baixa cabe a proprietários e administradores.
+
+O saldo disponível é o saldo físico menos as reservas. A peça fica com estoque baixo quando o disponível é igual ou inferior ao mínimo. Ajustes exigem motivo e preservam as reservas. O recebimento dá entrada em todos os itens do pedido uma única vez. O cancelamento da OS libera suas reservas abertas. A entrega exige que cada reserva seja baixada ou liberada.
+
+## Pagamentos e saldo a receber
+
+Proprietários, administradores e atendentes registram e consultam sinais e pagamentos da própria loja. Proprietários e administradores definem o valor combinado se ainda não houver orçamento aprovado e podem registrar estornos com motivo. O orçamento aprovado mais recente determina o total. A OS aceita sinal antes da definição do total e recebimentos após a entrega. Uma OS cancelada só permite consulta e estorno.
+
+O registro usa centavos, bloqueia duplicidade no reenvio da mesma operação e impede um novo pagamento acima do saldo conhecido. Estornos preservam o lançamento original e retiram seu valor do recebido. Se uma revisão aprovada reduzir o total abaixo do recebido, a diferença aparece como valor recebido a maior.
+
+## Aceite na entrada e na retirada
+
+A equipe gera links independentes nos detalhes da OS. O aceite de entrada preserva os dados do modelo, dos acessórios e dos testes exibidos quando o link foi emitido. A confirmação de retirada é habilitada após a OS ficar pronta e pode ser registrada após a entrega. Se o reparo reabrir, o link pendente fica indisponível e uma nova etapa pronta permite emitir outro. A confirmação exige nome informado e aceite expresso, com data registrada pelo banco. A consulta pública apresenta somente os dados do termo e o horário da confirmação.
+
+## Retorno em garantia
+
+Membros ativos da loja podem abrir um retorno a partir da OS original entregue. A nova OS recebe numeração própria e reaproveita o cliente e o modelo do aparelho. O problema relatado é informado novamente para registrar o novo atendimento. As ordens vinculadas exibem seus históricos de status na seção de retornos.
+
+## Relatórios de operação
+
+Proprietários e administradores consultam e exportam indicadores da própria loja por período, com datas inclusivas no horário de Brasília. O tempo médio em horas corridas considera as entregas do período. A pontualidade considera apenas as entregas com prazo registrado. Retornos são contabilizados pela abertura da OS de retorno. A fila agrupa pelo responsável atual as OS abertas no período que continuam ativas no momento da consulta.
+
+## Auditoria de ordens de serviço
+
+Proprietários e administradores podem gerar auditorias das OS da própria loja por data de entrada, com período inclusivo no horário de Brasília. O escopo completo ignora os filtros da listagem; o escopo da tela aplica a fila, a busca e os filtros atuais. O documento pode ser separado por status e responsável e exportado em CSV ou impresso/salvo como PDF. A auditoria inclui número, entrada, cliente, aparelho, status, responsável, prazo e problema informado; não inclui telefone, documento, observações internas ou anexos.
+
+## Leitura da etiqueta na bancada
+
+A etiqueta de bancada inclui um QR code que aponta para a OS e identifica sua loja. A leitura pelo celular usa a mesma autenticação da aplicação. O destino da OS é preservado durante o login. A troca para a loja da etiqueta só ocorre quando o usuário possui vínculo com ela.

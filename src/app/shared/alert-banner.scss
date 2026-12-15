@@ -1,0 +1,62 @@
+:host {
+  display: none;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline-start: 0.75rem;
+  border-radius: 0.4rem;
+  background: #be2941;
+  color: #fff;
+  font-size: 0.9375rem;
+}
+
+.banner[data-tone='success'] {
+  background: #147653;
+}
+
+.banner[data-tone='warning'] {
+  background: #a34a19;
+}
+
+.banner[data-tone='info'] {
+  background: #3452c8;
+}
+
+.banner[data-tone='neutral'] {
+  background: #26272d;
+}
+
+.message {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+}
+
+button:hover {
+  background: rgb(0 0 0 / 15%);
+}
+
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}

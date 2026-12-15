@@ -1,0 +1,138 @@
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Auth } from '../../core/services/auth';
+import { Theme } from '../../core/services/theme';
+
+@Component({
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  template: `
+    <div class="shell" [class.collapsed]="collapsed()">
+      <aside id="navigation" class="sidebar">
+        <a class="brand" routerLink="/dashboard" aria-label="Connect All System, painel inicial">
+          <img class="brand-icon" src="favicon.png" width="40" height="40" alt="" />
+          <span class="nav-text">Connect All<span class="brand-subtitle">SYSTEM</span></span>
+        </a>
+        <nav aria-label="Menu principal" [class.has-team]="auth.canManageTeam()">
+          <a
+            class="nav-link"
+            routerLink="/dashboard"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            aria-label="Painel"
+            ><i class="bi bi-grid-1x2" aria-hidden="true"></i
+            ><span class="nav-text">Painel</span></a
+          >
+          <a
+            class="nav-link"
+            routerLink="/clientes"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            aria-label="Clientes"
+            ><i class="bi bi-person-vcard" aria-hidden="true"></i
+            ><span class="nav-text">Clientes</span></a
+          >
+          <a
+            class="nav-link"
+            routerLink="/ordens"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            aria-label="Ordens de serviço"
+            ><i class="bi bi-clipboard2-check" aria-hidden="true"></i
+            ><span class="nav-text">Ordens</span></a
+          >
+          <a
+            class="nav-link"
+            routerLink="/estoque"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            aria-label="Estoque"
+          >
+            <i class="bi bi-box-seam" aria-hidden="true"></i><span class="nav-text">Estoque</span>
+          </a>
+          @if (auth.canManageTeam()) {
+            <a
+              class="nav-link"
+              routerLink="/equipe"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              aria-label="Equipe"
+            >
+              <i class="bi bi-people" aria-hidden="true"></i><span class="nav-text">Equipe</span>
+            </a>
+          }
+        </nav>
+      </aside>
+      <div class="workspace">
+        <header class="header">
+          <img class="brand-icon mobile-brand" src="favicon.png" width="40" height="40" alt="" />
+          <button
+            type="button"
+            class="icon-button desktop-toggle"
+            aria-controls="navigation"
+            [attr.aria-expanded]="!collapsed()"
+            [attr.aria-label]="collapsed() ? 'Expandir navegação' : 'Recolher navegação'"
+            (click)="collapsed.update(toggle)"
+          >
+            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+          </button>
+          <span class="header-label">Área de trabalho</span>
+          <div class="header-actions">
+            <button
+              type="button"
+              class="icon-button"
+              (click)="theme.toggle()"
+              [attr.aria-label]="theme.dark() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+            >
+              <i
+                class="bi"
+                [class.bi-sun]="theme.dark()"
+                [class.bi-moon-stars]="!theme.dark()"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <details class="account-menu">
+              <summary class="account" aria-label="Abrir menu da conta">
+                <i class="bi bi-person-circle" aria-hidden="true"></i
+                ><span>{{ auth.activeMembership()?.companyName ?? 'Conta' }}</span>
+              </summary>
+              <div class="popover account-popover">
+                @if (auth.memberships().length > 1) {
+                  <label for="company">Empresa</label>
+                  <select
+                    id="company"
+                    [value]="auth.activeCompanyId()"
+                    (change)="selectCompany($event)"
+                  >
+                    @for (membership of auth.memberships(); track membership.companyId) {
+                      <option [value]="membership.companyId">{{ membership.companyName }}</option>
+                    }
+                  </select>
+                }
+                <button type="button" (click)="signOut()">Sair</button>
+              </div>
+            </details>
+          </div>
+        </header>
+        <main id="main"><router-outlet /></main>
+      </div>
+    </div>
+  `,
+  styleUrl: './shell.scss',
+})
+export class Shell {
+  readonly theme = inject(Theme);
+  readonly auth = inject(Auth);
+  private readonly router = inject(Router);
+  readonly collapsed = signal(false);
+  readonly toggle = (value: boolean): boolean => !value;
+
+  selectCompany(event: Event): void {
+    const companyId = (event.target as HTMLSelectElement).value;
+    this.auth.selectCompany(companyId);
+  }
+
+  async signOut(): Promise<void> {
+    await this.auth.signOut();
+    await this.router.navigate(['/login']);
+  }
+}

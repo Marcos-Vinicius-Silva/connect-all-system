@@ -1,0 +1,1722 @@
+import { OrderPaymentsPanel } from '../payments/order-payments-panel';
+import { orderLabelQr } from '../../core/utils/order-label-qr';
+import { AlertBanner } from '../../shared/alert-banner';
+import { AlertStack, DialogAlerts } from '../../shared/alert-stack';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { interval, map } from 'rxjs';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+  WritableSignal,
+} from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Auth } from '../../core/services/auth';
+import { Client, ClientDevice, Clients, PersonType } from '../../core/services/clients';
+import {
+  completionDateToday,
+  formatCompletionDate,
+  isCompletionOverdue,
+} from '../../core/utils/order-completion';
+import {
+  OrderAssignee,
+  ServiceOrderAuditRow,
+  ServiceOrder,
+  ServiceOrders,
+  ServiceOrderStatus,
+  IntakeCheck,
+  IntakeChecks,
+  intakeItems,
+  serviceOrderStatusLabels,
+} from '../../core/services/service-orders';
+
+@Component({
+  imports: [
+    AlertBanner,
+    AlertStack,
+    DialogAlerts,
+    NgTemplateOutlet,
+    OrderPaymentsPanel,
+    ReactiveFormsModule,
+    RouterLink,
+  ],
+  template: `
+    <section class="orders-page" aria-labelledby="orders-title">
+      <header class="page-heading">
+        <div class="heading-copy">
+          <span class="heading-icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+          <div>
+            <p class="eyebrow">ATENDIMENTO</p>
+            <h1 id="orders-title">Ordens de serviço</h1>
+            <p class="heading-description">Histórico completo e registro de entradas</p>
+          </div>
+        </div>
+        @if (auth.canManageTeam()) {
+          <button type="button" class="audit-launch" (click)="openAuditDialog()">
+            <i class="bi bi-shield-check" aria-hidden="true"></i> Auditoria
+          </button>
+        }
+        <button type="button" class="primary" (click)="openOrderDialog()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Nova ordem
+        </button>
+      </header>
+
+      <section class="order-summary" aria-label="Resumo das ordens de serviço">
+        <article class="summary-card">
+          <span>Em andamento</span>
+          <strong>{{ orderSummary().active }}</strong>
+          <small>ordens abertas na bancada</small>
+        </article>
+        <article class="summary-card">
+          <span>Prontas para retirada</span>
+          <strong>{{ orderSummary().ready }}</strong>
+          <small>aguardando o cliente</small>
+        </article>
+        <article class="summary-card" [class.summary-alert]="orderSummary().overdue > 0">
+          <span>Em atraso</span>
+          <strong>{{ orderSummary().overdue }}</strong>
+          <small>prazo de conclusão vencido</small>
+        </article>
+        <article class="summary-card">
+          <span>Sem responsável</span>
+          <strong>{{ orderSummary().unassigned }}</strong>
+          <small>ordens ativas sem técnico</small>
+        </article>
+      </section>
+
+      @if (!orderDialog.open && message()) {
+        <app-alert-banner [message]="message()" [tone]="error() ? 'error' : 'success'" />
+      }
+
+      <dialog
+        appDialogAlerts
+        #orderDialog
+        class="form-dialog"
+        aria-labelledby="order-dialog-title"
+        (cancel)="saving() && $event.preventDefault()"
+      >
+        <form class="order-form card" [formGroup]="form" (ngSubmit)="submit()">
+          <div class="form-heading">
+            <div class="form-title">
+              <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+              <h2 id="order-dialog-title">Nova Ordem de Serviço</h2>
+            </div>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Fechar"
+              [disabled]="saving()"
+              (click)="orderDialog.close()"
+            >
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          @if (!orderDetailsStep()) {
+            <section class="client-step" aria-labelledby="client-step-title">
+              @if (clientStepMode() === 'select') {
+                <div class="step-intro">
+                  <h3 id="client-step-title">Quem é o cliente?</h3>
+                  <p>Busque na base ou cadastre um novo.</p>
+                </div>
+                <div class="client-picker">
+                  <div class="client-picker-tools">
+                    <label class="client-search" for="client-search">
+                      <i class="bi bi-search" aria-hidden="true"></i>
+                      <input id="client-search" type="search" [value]="clientSearch()" (input)="clientSearch.set(searchInput($event))" placeholder="Busque por nome, telefone ou documento" autocomplete="off" />
+                    </label>
+                    <button type="button" class="add-client-button" (click)="clientStepError.set(''); clientStepMode.set('new-client')" aria-label="Cadastrar novo cliente" title="Cadastrar novo cliente"><i class="bi bi-person-plus" aria-hidden="true"></i></button>
+                  </div>
+                  @if (loading()) {
+                    <p class="client-empty">Carregando clientes...</p>
+                  } @else if (clients().length === 0) {
+                    <p class="client-empty">Cadastre um cliente para abrir uma ordem de serviço.</p>
+                  } @else if (filteredClients().length) {
+                    <div class="client-results" aria-label="Clientes encontrados">
+                      @for (item of filteredClients(); track item.id) {
+                        <button type="button" [class.selected]="form.controls.clientId.value === item.id" [attr.aria-pressed]="form.controls.clientId.value === item.id" (click)="selectClient(item)">
+                          <span class="client-avatar" aria-hidden="true">{{ clientInitials(item.name) }}</span>
+                          <span class="client-card-copy"><strong>{{ item.name }}</strong>
+                            @if (item.phone) { <span><i class="bi bi-phone" aria-hidden="true"></i> {{ item.phone }}</span> }
+                            @else { <span class="no-phone">Sem telefone</span><span><i class="bi bi-phone" aria-hidden="true"></i> Não informado</span> }
+                          </span>
+                          @if (form.controls.clientId.value === item.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <p class="client-empty">Nenhum cliente encontrado. Tente outro nome ou documento.</p>
+                  }
+                </div>
+              } @else if (clientStepMode() === 'new-client') {
+                <section class="new-client-step" aria-labelledby="new-client-title" [formGroup]="newClientForm">
+                  <button type="button" class="step-back-link" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
+                  <h3 id="new-client-title">Novo Cliente</h3>
+                  <p class="section-kicker">DADOS DO CLIENTE</p>
+                  <div class="form-hint"><i class="bi bi-person-check" aria-hidden="true"></i><span>Essas informações ficam salvas na aba Clientes. <strong>Só o nome é obrigatório — o resto dá para completar depois.</strong></span></div>
+                  <label for="new-client-name">Nome completo <em>*</em></label>
+                  <input id="new-client-name" type="text" formControlName="name" placeholder="Ex.: João da Silva" autocomplete="name" />
+                  <label for="new-client-document">Documento do cliente <small>(opcional)</small></label>
+                  <div class="split-fields">
+                    <select aria-label="Tipo de documento" formControlName="personType" (change)="newClientForm.controls.document.setValue('')">
+                      <option value="fisica">CPF</option><option value="juridica">CNPJ</option>
+                    </select>
+                    <input id="new-client-document" type="text" inputmode="numeric" formControlName="document" [placeholder]="newClientForm.controls.personType.value === 'fisica' ? '000.000.000-00' : '00.000.000/0000-00'" (input)="formatNewClientDocument($event)" />
+                  </div>
+                  <label for="new-client-phone">WhatsApp / telefone <small>(opcional)</small></label>
+                  <input id="new-client-phone" type="tel" formControlName="phone" placeholder="(11) 99999-9999" autocomplete="tel" />
+                  <label for="new-client-email">E-mail <small>(opcional)</small></label>
+                  <input id="new-client-email" type="email" formControlName="email" placeholder="cliente@exemplo.com" autocomplete="email" />
+                </section>
+              } @else {
+                <section class="device-step" aria-labelledby="device-step-title">
+                  <button type="button" class="step-back-link" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar cliente</button>
+                  <div class="selected-client-banner"><span class="client-avatar" aria-hidden="true">{{ clientInitials(selectedClientName()) }}</span><span><small>Cliente</small><strong>{{ selectedClientName() }}</strong></span></div>
+                  <h3 id="device-step-title">Qual aparelho será atendido?</h3>
+                  <p class="device-step-description">Selecione um aparelho cadastrado ou adicione um novo para este cliente.</p>
+                  @if (deviceLoading()) { <p class="client-empty">Carregando aparelhos...</p> }
+                  @else if (clientDevices().length) {
+                    <div class="device-options" role="group" aria-label="Aparelhos cadastrados">
+                      @for (device of clientDevices(); track device.id) {
+                        <button type="button" class="device-option" [class.selected]="selectedDeviceId() === device.id" [attr.aria-pressed]="selectedDeviceId() === device.id" (click)="selectedDeviceId.set(device.id); newDeviceModel.set('')">
+                          <span class="device-icon"><i class="bi bi-phone" aria-hidden="true"></i></span><strong>{{ device.model }}</strong>
+                          @if (selectedDeviceId() === device.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
+                        </button>
+                      }
+                    </div>
+                  }
+                  @if (showNewDevice()) {
+                    <div class="new-device-form">
+                      <label for="new-device-model">Marca e modelo</label>
+                      <input id="new-device-model" type="text" maxlength="120" [value]="newDeviceModel()" (input)="newDeviceModel.set(searchInput($event)); selectedDeviceId.set(null)" placeholder="Ex.: Samsung Galaxy A54" />
+                    </div>
+                  } @else {
+                    <button type="button" class="add-device-card" (click)="showNewDevice.set(true); selectedDeviceId.set(null); newDeviceModel.set('')"><span><i class="bi bi-plus-lg" aria-hidden="true"></i></span><strong>Adicionar novo aparelho</strong></button>
+                  }
+                </section>
+              }
+              @if (clientStepError()) { <p class="client-step-error" role="alert">{{ clientStepError() }}</p> }
+            </section>
+          } @else {
+            <section class="order-details-step" aria-labelledby="order-details-title">
+              <div class="step-intro"><h3 id="order-details-title">Diagnóstico &amp; Estado Físico</h3><p>Relate o problema, checklist físico e fotos do aparelho.</p></div>
+              <div class="selected-client-banner">
+                <span class="client-avatar" aria-hidden="true">{{ clientInitials(selectedClientName()) }}</span>
+                <span><small>Cliente selecionado</small><strong>{{ selectedClientName() }}</strong></span>
+                <button type="button" (click)="orderDetailsStep.set(false); clientStepMode.set('devices')">Trocar</button>
+              </div>
+              <article class="diagnostic-card"><label for="problem">Defeito relatado <em>*</em></label><small class="required-tag">Obrigatório</small><textarea id="problem" rows="4" formControlName="problemDescription" placeholder="Ex.: Cliente relata que o aparelho não carrega e esquenta muito..."></textarea></article>
+              <div class="intake-data" formGroupName="intake">
+                <article class="diagnostic-card"><label for="final-report">Laudo final <small>(opcional)</small></label><p>Preencha após análise técnica. Pode ser editado depois na OS.</p><textarea id="final-report" rows="4" formControlName="finalReport" maxlength="10000" placeholder="Ex.: Placa com curto no CI de carga, necessita troca do componente..."></textarea><small>{{ form.controls.intake.controls.finalReport.value.length }}/10000 · Será salvo junto com a OS.</small></article>
+                <article class="diagnostic-card intake-card"><h4><i class="bi bi-clipboard-check" aria-hidden="true"></i> Checklist de Entrada</h4><label for="received-accessories">Acessórios deixados <small>(opcional)</small></label><input id="received-accessories" formControlName="accessories" maxlength="300" placeholder="Capa, carregador, chip, cartão de memória..." /><div class="intake-fields" formGroupName="checks">@for (item of intakeItems; track item.key) {<label [for]="'intake-' + item.key">{{ item.label }}<select [id]="'intake-' + item.key" [formControlName]="item.key"><option value="">Não testado</option><option value="ok">Funcionando</option><option value="fault">Com falha</option></select></label>}</div></article>
+              </div>
+
+              <article class="diagnostic-card photo-card"><h4><i class="bi bi-camera" aria-hidden="true"></i> Fotos do aparelho</h4><p>As fotos ajudam a registrar o estado de entrada do aparelho.</p><div class="photo-fields">
+                @for (field of photoFields; track field.label) {
+                  <fieldset [disabled]="saving()">
+                    <legend>{{ field.label === 'Foto antes' ? 'Antes do reparo' : 'Depois do reparo' }}</legend>
+                    <input #gallery hidden type="file" accept="image/*" (change)="selectPhoto(gallery, field.file)" />
+                    <input #camera hidden type="file" accept="image/*" capture="environment" (change)="selectPhoto(camera, field.file)" />
+                    <div class="photo-actions">
+                      <button type="button" (click)="gallery.click()">Escolher imagem</button>
+                      <button type="button" (click)="camera.click()">Tirar foto</button>
+                    </div>
+                    @if (field.file(); as photo) {
+                      <p class="photo-name" role="status">{{ photo.name }}</p>
+                      <button type="button" (click)="field.file.set(null)">Remover foto</button>
+                    }
+                  </fieldset>
+                }
+              </div></article>
+
+              <div class="form-hint warning-hint"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><strong>Importante:</strong> relate com detalhes os problemas para auxiliar o técnico no diagnóstico. As fotos ajudam a registrar o estado de entrada.</span></div>
+              <label for="notes">Observações internas <span class="muted">(opcional)</span></label><textarea id="notes" rows="3" formControlName="internalNotes" placeholder="Informações visíveis apenas para a equipe"></textarea>
+            </section>
+          }
+
+          <footer class="order-dialog-footer">
+            @if (!orderDetailsStep()) {
+              @if (clientStepMode() === 'select') {
+                <button class="primary continue-button" type="button" [disabled]="!form.controls.clientId.value || deviceLoading()" (click)="continueClientStep()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+              } @else if (clientStepMode() === 'new-client') {
+                <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
+                <button class="primary continue-button" type="button" [disabled]="newClientForm.invalid || clientSaving()" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+              } @else {
+                <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
+                <button class="primary continue-button" type="button" [disabled]="deviceLoading() || clientSaving() || (!selectedDeviceId() && (!showNewDevice() || newDeviceModel().trim().length < 2))" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+              }
+            } @else {
+              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+              </button>
+              <button class="primary" type="submit" [disabled]="form.invalid || saving() || loading()">
+                {{ saving() ? 'Criando...' : 'Criar ordem de serviço' }}
+              </button>
+            }
+          </footer>
+
+          @if (message()) {
+            <app-alert-banner [message]="message()" [tone]="error() ? 'error' : 'success'" />
+          }
+        </form>
+        <app-alert-stack />
+      </dialog>
+
+      <dialog #auditDialog class="audit-dialog" aria-labelledby="audit-title">
+        <div class="audit-content">
+          <header class="audit-heading">
+            <div class="audit-title">
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              <h2 id="audit-title">Auditoria de Ordens de Serviço</h2>
+            </div>
+            <button type="button" class="icon-button" aria-label="Fechar auditoria" (click)="auditDialog.close()">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <p>Gere um documento com as OS do escopo escolhido, separadas pelos critérios que você definir. Exporte em PDF ou CSV.</p>
+          </header>
+
+          <section class="audit-section" aria-labelledby="audit-period-title">
+            <h3 id="audit-period-title"><i class="bi bi-calendar3" aria-hidden="true"></i> 1. Período</h3>
+            <div class="period-presets" role="group" aria-label="Períodos rápidos">
+              @for (preset of auditPeriodOptions; track preset.id) {
+                <button type="button" [disabled]="auditLoading()" [class.active]="auditPreset() === preset.id" (click)="selectAuditPeriod(preset.id)">
+                  @if (auditPreset() === preset.id) { <i class="bi bi-check-lg" aria-hidden="true"></i> }
+                  {{ preset.label }}
+                </button>
+              }
+            </div>
+            <div class="audit-date-range">
+              <label><span>De</span><input type="date" [disabled]="auditLoading()" [value]="auditStart()" (change)="setAuditDate('start', $event)" /></label>
+              <label><span>Até</span><input type="date" [disabled]="auditLoading()" [value]="auditEnd()" (change)="setAuditDate('end', $event)" /></label>
+            </div>
+            <p class="audit-help">O período considera a data de entrada da OS, no horário de Brasília.</p>
+          </section>
+
+          <section class="audit-section audit-scope" aria-labelledby="audit-scope-title">
+            <h3 id="audit-scope-title">2. Quais OS entram</h3>
+            <p>O período define quando as OS entraram. Escolha se a auditoria será completa ou seguirá a seleção da tela.</p>
+            <label class="audit-choice" [class.chosen]="auditScope() === 'all'">
+              <input type="radio" name="audit-scope" value="all" [disabled]="auditLoading()" [checked]="auditScope() === 'all'" (change)="auditScope.set('all'); invalidateAudit()" />
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              <span><strong>Todas as OS do período</strong><small class="recommended">RECOMENDADO</small><small>Ignora a aba, a busca e os filtros da listagem. Ideal para uma auditoria completa.</small></span>
+            </label>
+            <label class="audit-choice" [class.chosen]="auditScope() === 'current'">
+              <input type="radio" name="audit-scope" value="current" [disabled]="auditLoading()" [checked]="auditScope() === 'current'" (change)="auditScope.set('current'); invalidateAudit()" />
+              <i class="bi bi-funnel" aria-hidden="true"></i>
+              <span><strong>Seguir seleção da tela</strong><small>Usa a fila, a busca e os filtros ativos na lista de OS.</small></span>
+            </label>
+          </section>
+
+          <section class="audit-section" aria-labelledby="audit-groups-title">
+            <h3 id="audit-groups-title">3. Separar por</h3>
+            <p class="audit-help">Escolha como organizar as ordens no documento.</p>
+            <div class="audit-group-options">
+              <label><input type="checkbox" [disabled]="auditLoading()" [checked]="auditByStatus()" (change)="auditByStatus.set(checked($event)); invalidateAudit()" /> Status da OS</label>
+              <label><input type="checkbox" [disabled]="auditLoading()" [checked]="auditByAssignee()" (change)="auditByAssignee.set(checked($event)); invalidateAudit()" /> Técnico responsável</label>
+            </div>
+          </section>
+
+          @if (auditError()) { <p class="audit-error" role="alert">{{ auditError() }}</p> }
+          @if (auditPrepared() && auditFilteredOrders().length) {
+            <p class="audit-result" role="status">{{ auditFilteredOrders().length }} OS incluídas na auditoria.</p>
+            <div class="audit-exports">
+              <button type="button" class="primary" (click)="printAudit()"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Salvar PDF / imprimir</button>
+              <button type="button" class="audit-secondary" (click)="exportAuditCsv()"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar CSV</button>
+            </div>
+          } @else if (auditPrepared()) {
+            <p class="audit-empty" role="status">Nenhuma OS encontrada nesse período e escopo. Ajuste os filtros e gere novamente.</p>
+          } @else {
+            <button type="button" class="primary audit-generate" [disabled]="auditLoading() || !auditStart() || !auditEnd() || auditStart() > auditEnd()" (click)="prepareAudit()">
+              {{ auditLoading() ? 'Preparando auditoria...' : 'Gerar auditoria' }}
+            </button>
+          }
+        </div>
+      </dialog>
+
+      <article class="audit-print-document" [class.audit-print-active]="auditPrinting()" aria-label="Documento de auditoria de ordens de serviço">
+        <header class="audit-print-header">
+          <h1>Auditoria de Ordens de Serviço</h1>
+          <p>{{ auth.activeMembership()?.companyName }} · {{ formatAuditDate(auditStart()) }} a {{ formatAuditDate(auditEnd()) }}</p>
+          <p>{{ auditFilteredOrders().length }} ordens · Gerado em {{ auditGeneratedAt() }}</p>
+        </header>
+        @for (group of auditGroups(); track group.label) {
+          <section class="audit-print-group">
+            @if (auditByStatus() || auditByAssignee()) { <h2>{{ group.label }} <small>({{ group.orders.length }} OS)</small></h2> }
+            <table>
+              <thead><tr><th>OS</th><th>Entrada</th><th>Cliente</th><th>Aparelho</th><th>Status</th><th>Responsável</th><th>Prazo</th><th>Problema informado</th></tr></thead>
+              <tbody>
+                @for (order of group.orders; track order.id) {
+                  <tr><td>{{ formatNumber(order.number) }}</td><td>{{ formatAuditDate(order.created_at) }}</td><td>{{ order.clients?.name ?? 'Não informado' }}</td><td>{{ order.device_model || 'Não informado' }}</td><td>{{ statusLabel(order.status) }}</td><td>{{ auditAssignee(order) }}</td><td>{{ order.completion_due_on ? formatAuditDate(order.completion_due_on) : '—' }}</td><td>{{ order.problem_description }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+      </article>
+
+      <section class="orders-list card" aria-label="Ordens de serviço da empresa">
+        <div class="list-heading">
+          <h2>Consultar ordens</h2>
+          <span class="muted">{{ visibleOrders().length }} de {{ orders().length }}</span>
+        </div>
+
+        <div class="view-options" role="group" aria-label="Fila de atendimento">
+          @for (option of queueOptions; track option.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="queueFilter() === option.value"
+              (click)="selectQueue(option.value)"
+            >
+              {{ option.label }} ({{ queueCounts()[option.value] }})
+            </button>
+          }
+        </div>
+
+        <div class="view-options" role="group" aria-label="Exibição das ordens">
+          <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">
+            <i class="bi bi-list-ul" aria-hidden="true"></i> Lista
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === 'board'"
+            (click)="view.set('board')"
+          >
+            <i class="bi bi-kanban" aria-hidden="true"></i> Quadro por status
+          </button>
+        </div>
+
+        <div class="order-filters">
+          <label>
+            Buscar por OS, cliente ou aparelho
+            <input
+              type="search"
+              placeholder="Número, nome, telefone ou modelo"
+              [value]="orderSearch()"
+              (input)="orderSearch.set(searchInput($event))"
+            />
+          </label>
+          <label>
+            Status
+            <select [value]="statusFilter()" (change)="setStatusFilter($event)">
+              <option value="">Todos</option>
+              @for (status of queueStatuses(); track status) {
+                <option [value]="status">{{ statusLabel(status) }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="order-filters">
+          <label>
+            Técnico responsável
+            <select [value]="assigneeFilter()" (change)="assigneeFilter.set(searchInput($event))">
+              <option value="">Todos</option>
+              <option value="unassigned">Sem responsável</option>
+              @for (person of assignees(); track person.user_id) {
+                <option [value]="person.user_id" [selected]="person.user_id === assigneeFilter()">
+                  {{ person.display_name }}
+                </option>
+              }
+            </select>
+          </label>
+          <label>
+            Prazo de conclusão
+            <select
+              [value]="overdueOnly() ? 'overdue' : ''"
+              (change)="overdueOnly.set(searchInput($event) === 'overdue')"
+            >
+              <option value="">Todos</option>
+              <option value="overdue">Somente atrasadas</option>
+            </select>
+          </label>
+        </div>
+
+        <ng-template #assignment let-order="order">
+          <span class="order-assignment">{{ assigneeLabel(order) }}</span>
+          @if (order.completion_due_on; as due) {
+            <span class="order-assignment">
+              Prazo <time [attr.datetime]="due">{{ formatDue(due) }}</time>
+              @if (overdue(order)) {
+                · <strong>Em atraso</strong>
+              }
+            </span>
+          }
+        </ng-template>
+
+        <label class="order-sort">
+          Ordenar por
+          <select [value]="sort()" (change)="setSort($event)">
+            <option value="default">Padrão da visualização</option>
+            <option value="oldest">Mais antigas</option>
+            <option value="newest">Mais recentes</option>
+          </select>
+        </label>
+
+        @if (loading()) {
+          <p class="empty-list">Carregando ordens...</p>
+        } @else if (loadError()) {
+          <app-alert-banner [message]="loadError()" />
+          <button type="button" (click)="reload()">Tentar novamente</button>
+        } @else if (orders().length === 0) {
+          <div class="empty-list">
+            <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
+            <p>Nenhuma ordem cadastrada</p>
+            <span class="muted">Use o formulário para criar a primeira OS.</span>
+          </div>
+        } @else if (!visibleOrders().length) {
+          <p class="empty-list">Nenhuma OS encontrada com esses filtros.</p>
+          <button type="button" (click)="clearFilters()">Limpar filtros</button>
+        } @else {
+          @if (view() === 'board') {
+            <div class="status-board">
+              @for (column of boardColumns(); track column.status) {
+                <section class="status-column" [attr.aria-label]="statusLabel(column.status)">
+                  <h3>
+                    <span class="status" [attr.data-status]="column.status">{{
+                      statusLabel(column.status)
+                    }}</span>
+                    {{ column.orders.length }}
+                  </h3>
+                  @for (order of column.orders; track order.id) {
+                    <a
+                      class="board-order"
+                      [routerLink]="['./', order.id]"
+                      [state]="navigationState()"
+                    >
+                      <strong>OS {{ formatNumber(order.number) }}</strong>
+                      <span>{{ order.clients?.name ?? 'Cliente não informado' }}</span>
+                      @if (order.device_model; as model) {
+                        <span>{{ model }}</span>
+                      }
+                      <span class="muted">{{ order.problem_description }}</span>
+                      <ng-container
+                        [ngTemplateOutlet]="assignment"
+                        [ngTemplateOutletContext]="{ order }"
+                      />
+                      <time [attr.datetime]="order.created_at">{{
+                        formatDate(order.created_at)
+                      }}</time>
+                    </a>
+                    <ng-container
+                      [ngTemplateOutlet]="quickAction"
+                      [ngTemplateOutletContext]="{ order }"
+                    />
+                  } @empty {
+                    <p class="muted">Nenhuma ordem</p>
+                  }
+                </section>
+              }
+            </div>
+          } @else {
+            <div class="order-items">
+              @for (order of visibleOrders(); track order.id) {
+                <article class="order-item">
+                  <div class="order-topline">
+                    <a [routerLink]="['./', order.id]" [state]="navigationState()"
+                      >OS {{ formatNumber(order.number) }}</a
+                    >
+                    <span class="status" [attr.data-status]="order.status">
+                      {{ statusLabel(order.status) }}
+                    </span>
+                  </div>
+                  <p class="customer">
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                    {{ order.clients?.name ?? 'Cliente não informado' }}
+                  </p>
+                  @if (order.device_model; as model) {
+                    <p class="customer">{{ model }}</p>
+                  }
+                  <p class="problem">{{ order.problem_description }}</p>
+                  <ng-container
+                    [ngTemplateOutlet]="assignment"
+                    [ngTemplateOutletContext]="{ order }"
+                  />
+                  @if (order.photo_urls.antes || order.photo_urls.depois) {
+                    <div class="order-photos">
+                      @if (order.photo_urls.antes) {
+                        <a [href]="order.photo_urls.antes" target="_blank" rel="noopener">
+                          <span>Antes</span>
+                          <img
+                            [src]="order.photo_urls.antes"
+                            alt="Foto do aparelho antes do atendimento"
+                          />
+                        </a>
+                      }
+                      @if (order.photo_urls.depois) {
+                        <a [href]="order.photo_urls.depois" target="_blank" rel="noopener">
+                          <span>Depois</span>
+                          <img
+                            [src]="order.photo_urls.depois"
+                            alt="Foto do aparelho depois do atendimento"
+                          />
+                        </a>
+                      }
+                    </div>
+                  }
+                  <time [attr.datetime]="order.created_at">
+                    {{ formatDate(order.created_at) }}
+                  </time>
+                  <ng-container
+                    [ngTemplateOutlet]="quickAction"
+                    [ngTemplateOutletContext]="{ order }"
+                  />
+                </article>
+              }
+            </div>
+          }
+        }
+      </section>
+    </section>
+
+    <ng-template #quickAction let-order="order">
+      <button
+        type="button"
+        class="quick-action"
+        (click)="openQuickActions(order)"
+        [attr.aria-label]="'Ações da OS ' + formatNumber(order.number)"
+      >
+        <i class="bi bi-three-dots" aria-hidden="true"></i> Ações
+      </button>
+    </ng-template>
+
+    <dialog
+      #quickDialog
+      class="form-dialog"
+      aria-labelledby="quick-title"
+      (cancel)="quickSaving() && $event.preventDefault()"
+      (close)="resetQuickActions()"
+    >
+      @if (quickOrder(); as order) {
+        @if (auth.activeCompanyId(); as company) {
+          <div class="card order-form">
+            <div class="form-heading">
+              <h2 id="quick-title">Ações da OS {{ formatNumber(order.number) }}</h2>
+              <button
+                type="button"
+                class="icon-button"
+                aria-label="Fechar ações"
+                [disabled]="quickSaving()"
+                (click)="quickDialog.close()"
+              >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </div>
+            <button
+              type="button"
+              class="quick-action"
+              (click)="printQueueLabel()"
+              [disabled]="quickSaving()"
+            >
+              Imprimir etiqueta
+            </button>
+            @if (canManageQuick() && order.status !== 'entregue' && order.status !== 'cancelada') {
+              <details>
+                <summary>Alterar responsável e prazo</summary>
+                <form
+                  class="quick-assignment"
+                  [formGroup]="quickForm"
+                  (ngSubmit)="saveQuickAssignment()"
+                >
+                  <label for="quick-assignee">Técnico responsável</label>
+                  <select id="quick-assignee" formControlName="assignee">
+                    <option value="">Sem responsável</option>
+                    @for (person of quickAssignees(); track person.user_id) {
+                      <option [value]="person.user_id">{{ person.display_name }}</option>
+                    }
+                    @if (unavailableAssignee()) {
+                      <option [value]="order.assigned_to">Responsável indisponível</option>
+                    }
+                  </select>
+                  <label for="quick-due">Previsão de conclusão</label>
+                  <input id="quick-due" type="date" max="9999-12-31" formControlName="dueOn" />
+                  <button
+                    class="primary"
+                    type="submit"
+                    [disabled]="quickSaving() || quickForm.invalid || quickForm.pristine"
+                  >
+                    Salvar responsável e prazo
+                  </button>
+                </form>
+              </details>
+            }
+            @if (quickFeedback(); as feedback) {
+              <app-alert-banner [tone]="feedback.tone" [message]="feedback.text" />
+            }
+            @if (canManageQuick() || auth.activeMembership()?.role === 'employee') {
+              <details #paymentDetails (toggle)="paymentOpen.set(paymentDetails.open)">
+                <summary>Pagamentos</summary>
+                @if (paymentOpen()) {
+                  <app-order-payments
+                    [company]="company"
+                    [order]="order.id"
+                    [manage]="canManageQuick()"
+                    [cancelled]="order.status === 'cancelada'"
+                  />
+                }
+              </details>
+            }
+            <a
+              [routerLink]="['./', order.id]"
+              [state]="navigationState()"
+              (click)="quickDialog.close()"
+              >Abrir detalhes e histórico</a
+            >
+          </div>
+        }
+      }
+    </dialog>
+
+    <article class="queue-print-label" #printLabel>
+      @if (printOrder(); as order) {
+        <p>{{ auth.activeMembership()?.companyName }}</p>
+        <strong>OS {{ formatNumber(order.number) }}</strong>
+        @if (order.device_model; as model) {
+          <p>{{ model }}</p>
+        }
+        @if (queueLabelQr(); as qr) {
+          <svg
+            [attr.viewBox]="qr.viewBox"
+            role="img"
+            aria-label="QR code da ordem"
+            shape-rendering="crispEdges"
+          >
+            <rect width="100%" height="100%" fill="#fff" />
+            <path [attr.d]="qr.path" fill="#000" />
+          </svg>
+        }
+      }
+    </article>
+  `,
+  host: { '(window:afterprint)': 'resetPrintState()' },
+  styleUrl: './service-orders.scss',
+})
+export class ServiceOrdersPage {
+  readonly auth = inject(Auth);
+  private readonly clientsService = inject(Clients);
+  private readonly ordersService = inject(ServiceOrders);
+  private readonly route = inject(ActivatedRoute);
+  private loadVersion = 0;
+  private readonly orderDialog = viewChild.required<ElementRef<HTMLDialogElement>>('orderDialog');
+  private readonly auditDialog = viewChild.required<ElementRef<HTMLDialogElement>>('auditDialog');
+  private preselectedClientHandled = false;
+  private readonly document = inject(DOCUMENT);
+  private readonly location = inject(Location);
+  private readonly quickDialog = viewChild<ElementRef<HTMLDialogElement>>('quickDialog');
+  private readonly printLabel = viewChild.required<ElementRef<HTMLElement>>('printLabel');
+  readonly quickOrder = signal<ServiceOrder | null>(null);
+  readonly printOrder = signal<ServiceOrder | null>(null);
+  readonly paymentOpen = signal(false);
+  readonly quickSaving = signal(false);
+  readonly quickFeedback = signal<{ tone: 'error' | 'success'; text: string } | null>(null);
+  readonly canManageQuick = computed(() => {
+    const role = this.auth.activeMembership()?.role;
+    return role === 'owner' || role === 'admin';
+  });
+  readonly quickAssignees = computed(() => this.assignees().filter((person) => person.assignable));
+  readonly unavailableAssignee = computed(() => {
+    const id = this.quickOrder()?.assigned_to;
+    return !!id && !this.quickAssignees().some((person) => person.user_id === id);
+  });
+  readonly quickForm = new FormGroup({
+    assignee: new FormControl('', { nonNullable: true }),
+    dueOn: new FormControl('', { nonNullable: true }),
+  });
+  readonly queueLabelQr = computed(() => {
+    const order = this.printOrder();
+    if (!order) return null;
+    const path = this.location.prepareExternalUrl('/ordens/' + order.id);
+    return orderLabelQr(new URL(path, this.document.baseURI).href);
+  });
+  readonly auditPeriodOptions = [
+    { id: '30-days', label: '30 dias' },
+    { id: 'month', label: 'Este mês' },
+    { id: 'previous-month', label: 'Mês passado' },
+    { id: '90-days', label: '90 dias' },
+    { id: 'quarter', label: 'Este trimestre' },
+    { id: 'year', label: 'Este ano' },
+    { id: 'previous-year', label: 'Ano passado' },
+    { id: '12-months', label: 'Últimos 12 meses' },
+    { id: 'all', label: 'Todo o período' },
+  ] as const;
+  private readonly auditDefaultPeriod = this.monthPeriod();
+  readonly auditStart = signal(this.auditDefaultPeriod.start);
+  readonly auditEnd = signal(this.auditDefaultPeriod.end);
+  readonly auditPreset = signal<string>('month');
+  readonly auditScope = signal<'all' | 'current'>('all');
+  readonly auditByStatus = signal(true);
+  readonly auditByAssignee = signal(false);
+  readonly auditLoading = signal(false);
+  readonly auditError = signal('');
+  readonly auditPrepared = signal(false);
+  readonly auditPrinting = signal(false);
+  readonly auditGeneratedAt = signal('');
+  private readonly auditAllTime = signal(false);
+  private readonly auditOrders = signal<ServiceOrderAuditRow[]>([]);
+  readonly auditFilteredOrders = computed(() => {
+    const start = this.auditStart();
+    const end = this.auditEnd();
+    const currentScope = this.auditScope() === 'current';
+    const queue = this.queueFilter();
+    const userId = this.auth.user()?.id;
+    const status = this.statusFilter();
+    const term = this.normalize(this.orderSearch());
+    const number = term.match(/^(?:os\s*#?\s*)?0*(\d+)$/)?.[1];
+    const assignee = this.assigneeFilter();
+    return this.auditOrders().filter((order) => {
+      const date = this.dateInBrasilia(order.created_at);
+      if (date < start || date > end) return false;
+      if (!currentScope) return true;
+      if (!this.matchesQueueStatus(queue, order.status) || (status && order.status !== status))
+        return false;
+      if (queue === 'mine' && (!userId || order.assigned_to !== userId)) return false;
+      if (queue === 'unassigned' && order.assigned_to) return false;
+      if (queue === 'overdue' && !this.overdue(order)) return false;
+      if (assignee && (order.assigned_to ?? 'unassigned') !== assignee) return false;
+      if (this.overdueOnly() && queue !== 'overdue' && !this.overdue(order)) return false;
+      if (!term) return true;
+      const name = this.normalize(order.clients?.name ?? '');
+      const model = this.normalize(order.device_model ?? '');
+      const phone = order.clients?.phone?.replace(/\D/g, '') ?? '';
+      const digits = /^[\d().+\s-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+      return (
+        String(order.number) === number ||
+        name.includes(term) ||
+        model.includes(term) ||
+        (!!digits && phone.includes(digits))
+      );
+    });
+  });
+  readonly auditGroups = computed(() => {
+    const grouped = new Map<string, ServiceOrderAuditRow[]>();
+    const statusGroups = this.auditByStatus();
+    const technicianGroups = this.auditByAssignee();
+    for (const order of this.auditFilteredOrders()) {
+      const parts: string[] = [];
+      if (statusGroups) parts.push(serviceOrderStatusLabels[order.status]);
+      if (technicianGroups) parts.push(this.auditAssignee(order));
+      const label = parts.join(' · ') || 'Todas as OS';
+      const items = grouped.get(label) ?? [];
+      items.push(order);
+      grouped.set(label, items);
+    }
+    return [...grouped.entries()]
+      .map(([label, orders]) => ({ label, orders }))
+      .sort((first, second) => first.label.localeCompare(second.label, 'pt-BR'));
+  });
+
+  openQuickActions(order: ServiceOrder): void {
+    this.quickOrder.set(order);
+    this.printOrder.set(order);
+    this.paymentOpen.set(false);
+    this.quickFeedback.set(null);
+    this.quickForm.reset({
+      assignee: order.assigned_to ?? '',
+      dueOn: order.completion_due_on ?? '',
+    });
+    this.quickDialog()?.nativeElement.showModal();
+  }
+
+  resetQuickActions(): void {
+    if (this.quickDialog()?.nativeElement.open) return;
+    this.quickOrder.set(null);
+    this.paymentOpen.set(false);
+  }
+
+  async saveQuickAssignment(): Promise<void> {
+    const order = this.quickOrder();
+    const company = this.auth.activeCompanyId();
+    if (
+      !order ||
+      !company ||
+      !this.canManageQuick() ||
+      this.quickSaving() ||
+      this.quickForm.invalid ||
+      this.quickForm.pristine ||
+      order.status === 'entregue' ||
+      order.status === 'cancelada'
+    )
+      return;
+
+    const { assignee, dueOn } = this.quickForm.getRawValue();
+    const changes = { assigned_to: assignee || null, completion_due_on: dueOn || null };
+    this.quickSaving.set(true);
+    this.quickFeedback.set(null);
+    try {
+      await this.ordersService.saveAssignment(company, order, changes);
+      if (company !== this.auth.activeCompanyId() || this.quickOrder()?.id !== order.id) return;
+      const updated = { ...order, ...changes };
+      this.orders.update((orders) =>
+        orders.map((item) => (item.id === order.id ? { ...item, ...changes } : item)),
+      );
+      this.quickOrder.set(updated);
+      this.quickForm.markAsPristine();
+      this.quickFeedback.set({ tone: 'success', text: 'Responsável e prazo atualizados.' });
+    } catch (error) {
+      if (company !== this.auth.activeCompanyId() || this.quickOrder()?.id !== order.id) return;
+      this.quickFeedback.set({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'Não foi possível salvar.',
+      });
+    } finally {
+      this.quickSaving.set(false);
+    }
+  }
+
+  printQueueLabel(): void {
+    if (!this.printOrder() || this.quickSaving()) return;
+    this.quickDialog()?.nativeElement.close();
+    this.printLabel().nativeElement.classList.add('queue-print-active');
+    this.document.defaultView?.print();
+  }
+
+  resetQueuePrint(): void {
+    this.printLabel().nativeElement.classList.remove('queue-print-active');
+  }
+
+  readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly error = signal(false);
+  readonly message = signal('');
+  readonly clients = signal<Client[]>([]);
+  readonly orders = signal<ServiceOrder[]>([]);
+  readonly assignees = signal<OrderAssignee[]>([]);
+  readonly assigneeFilter = signal('');
+  readonly overdueOnly = signal(false);
+  private readonly today = toSignal(interval(60_000).pipe(map(() => completionDateToday())), {
+    initialValue: completionDateToday(),
+  });
+  private readonly assigneesById = computed(
+    () => new Map(this.assignees().map((person) => [person.user_id, person.display_name])),
+  );
+  readonly formatDue = formatCompletionDate;
+  readonly orderSearch = signal('');
+  readonly view = signal<'list' | 'board'>('list');
+  readonly sort = signal<'default' | 'oldest' | 'newest'>('default');
+  readonly navigationState = computed(() => ({
+    orderQueue: {
+      company: this.auth.activeCompanyId(),
+      query: this.orderSearch(),
+      view: this.view(),
+      status: this.statusFilter(),
+      queue: this.queueFilter(),
+      sort: this.sort(),
+      assignee: this.assigneeFilter(),
+      overdue: this.overdueOnly(),
+    },
+  }));
+  readonly statusFilter = signal<ServiceOrderStatus | ''>('');
+  readonly loadError = signal('');
+  readonly statusOptions = Object.keys(serviceOrderStatusLabels) as ServiceOrderStatus[];
+
+  readonly queueOptions = [
+    { value: 'all', label: 'Todas' },
+    { value: 'active', label: 'Em andamento' },
+    { value: 'closed', label: 'Finalizadas' },
+    { value: 'mine', label: 'Minhas OS' },
+    { value: 'overdue', label: 'Atrasadas' },
+    { value: 'unassigned', label: 'Sem técnico' },
+    { value: 'pickup', label: 'Prontas para retirada' },
+  ] as const;
+  readonly queueFilter = signal<(typeof this.queueOptions)[number]['value']>('all');
+  readonly queueStatuses = computed(() => {
+    const queue = this.queueFilter();
+    return this.statusOptions.filter((status) => this.matchesQueueStatus(queue, status));
+  });
+
+  readonly queueCounts = computed(() => {
+    const userId = this.auth.user()?.id;
+    const orders = this.orders();
+    return Object.fromEntries(
+      this.queueOptions.map(({ value }) => [
+        value,
+        orders.filter(
+          (order) =>
+            this.matchesQueueStatus(value, order.status) &&
+            this.matchesQueueOrder(value, order, userId),
+        ).length,
+      ]),
+    );
+  });
+
+  readonly orderSummary = computed(() => {
+    const activeOrders = this.orders().filter(
+      (order) => order.status !== 'entregue' && order.status !== 'cancelada',
+    );
+    return {
+      active: activeOrders.length,
+      ready: activeOrders.filter((order) => order.status === 'pronta').length,
+      overdue: activeOrders.filter((order) => this.overdue(order)).length,
+      unassigned: activeOrders.filter((order) => !order.assigned_to).length,
+    };
+  });
+
+  private matchesQueueStatus(
+    queue: (typeof this.queueOptions)[number]['value'],
+    status: ServiceOrderStatus,
+  ): boolean {
+    if (queue === 'all') return true;
+    if (queue === 'pickup') return status === 'pronta';
+    const closed = status === 'entregue' || status === 'cancelada';
+    if (queue === 'overdue') return !closed && status !== 'pronta';
+    return queue === 'closed' ? closed : !closed;
+  }
+
+  private matchesQueueOrder(
+    queue: (typeof this.queueOptions)[number]['value'],
+    order: ServiceOrder,
+    userId: string | undefined,
+  ): boolean {
+    if (queue === 'mine') return !!userId && order.assigned_to === userId;
+    if (queue === 'unassigned') return !order.assigned_to;
+    if (queue === 'overdue') return this.overdue(order);
+    return true;
+  }
+
+  readonly visibleOrders = computed(() => {
+    const queue = this.queueFilter();
+    const userId = this.auth.user()?.id;
+    const queueStatuses = this.queueStatuses();
+    const status = this.statusFilter();
+    const term = this.normalize(this.orderSearch());
+    const assignee = this.assigneeFilter();
+    const overdueOnly = this.overdueOnly();
+    const number = term.match(/^(?:os\s*#?\s*)?0*(\d+)$/)?.[1];
+    const matches = this.orders().filter((order) => {
+      if (!queueStatuses.includes(order.status) || (status && order.status !== status))
+        return false;
+      if (!this.matchesQueueOrder(queue, order, userId)) return false;
+      if (assignee && (order.assigned_to ?? 'unassigned') !== assignee) return false;
+      if (overdueOnly && queue !== 'overdue' && !this.overdue(order)) return false;
+      if (!term) return true;
+      const name = this.normalize(order.clients?.name ?? '');
+      const model = this.normalize(order.device_model ?? '');
+      const phone = order.clients?.phone?.replace(/\D/g, '') ?? '';
+      const digits = /^[\d().+\s-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+      return (
+        String(order.number) === number ||
+        name.includes(term) ||
+        model.includes(term) ||
+        (!!digits && phone.includes(digits))
+      );
+    });
+    const sort = this.sort();
+    return sort === 'oldest' || (sort === 'default' && this.view() === 'board')
+      ? matches.reverse()
+      : matches;
+  });
+  readonly boardColumns = computed(() => {
+    const filter = this.statusFilter();
+    const statuses = filter ? [filter] : this.queueStatuses();
+    const byStatus = new Map<ServiceOrderStatus, ServiceOrder[]>();
+    for (const order of this.visibleOrders()) {
+      if (!byStatus.has(order.status)) byStatus.set(order.status, []);
+      byStatus.get(order.status)?.push(order);
+    }
+    return statuses.map((status) => ({ status, orders: byStatus.get(status) ?? [] }));
+  });
+
+  readonly clientSearch = signal('');
+  readonly orderDetailsStep = signal(false);
+  readonly clientStepMode = signal<'select' | 'new-client' | 'devices'>('select');
+  readonly clientDevices = signal<ClientDevice[]>([]);
+  readonly selectedDeviceId = signal<string | null>(null);
+  readonly newDeviceModel = signal('');
+  readonly showNewDevice = signal(false);
+  readonly deviceLoading = signal(false);
+  readonly clientSaving = signal(false);
+  readonly clientStepError = signal('');
+  readonly beforePhoto = signal<File | null>(null);
+  readonly afterPhoto = signal<File | null>(null);
+  readonly photoFields = [
+    { label: 'Foto antes', file: this.beforePhoto },
+    { label: 'Foto depois', file: this.afterPhoto },
+  ];
+
+  readonly filteredClients = computed(() => {
+    const term = this.clientSearch()
+      .trim()
+      .toLowerCase()
+      .replace(/[^0-9a-z@.]+/g, '');
+    if (!term) {
+      return this.clients();
+    }
+
+    return this.clients()
+      .filter((item) =>
+        `${item.name} ${item.phone} ${item.document ?? ''}`
+          .toLowerCase()
+          .replace(/[^0-9a-z@.]+/g, '')
+          .includes(term),
+      )
+      .slice(0, 8);
+  });
+
+  readonly intakeItems = intakeItems;
+  readonly newClientForm = new FormGroup({
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)],
+    }),
+    phone: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(/^[0-9+(). -]{8,30}$/)],
+    }),
+    personType: new FormControl<PersonType>('fisica', { nonNullable: true }),
+    document: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(18)] }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(254)] }),
+  });
+  readonly form = new FormGroup({
+    intake: new FormGroup({
+      deviceId: new FormControl('', { nonNullable: true }),
+      deviceModel: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.maxLength(120)],
+      }),
+      finalReport: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.maxLength(10000)],
+      }),
+      accessories: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.maxLength(300)],
+      }),
+      checks: new FormGroup({
+        power: new FormControl<IntakeCheck | ''>('', { nonNullable: true }),
+        screen: new FormControl<IntakeCheck | ''>('', { nonNullable: true }),
+        charging: new FormControl<IntakeCheck | ''>('', { nonNullable: true }),
+      }),
+    }),
+    clientId: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    problemDescription: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(3), Validators.maxLength(2000)],
+    }),
+    internalNotes: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(4000)],
+    }),
+  });
+
+  constructor() {
+    const initialStatus = this.route.snapshot.queryParamMap.get('status');
+    const selectedStatus = this.statusOptions.find((status) => status === initialStatus);
+    if (selectedStatus) this.statusFilter.set(selectedStatus);
+    if (this.route.snapshot.queryParamMap.get('fila') === 'andamento') this.selectQueue('active');
+
+    const state = (inject(Router).currentNavigation()?.extras.state ??
+      inject(Location).getState()) as { orderQueue?: Record<string, unknown> } | null;
+    const queue = state?.orderQueue;
+    if (queue && queue['company'] === this.auth.activeCompanyId()) {
+      if (typeof queue['query'] === 'string') this.orderSearch.set(queue['query']);
+      if (queue['view'] === 'board') this.view.set('board');
+      if (typeof queue['assignee'] === 'string') this.assigneeFilter.set(queue['assignee']);
+      if (queue['overdue'] === true) this.overdueOnly.set(true);
+      if (queue['sort'] === 'oldest' || queue['sort'] === 'newest') this.sort.set(queue['sort']);
+      const restoredQueue = this.queueOptions.find((option) => option.value === queue['queue']);
+      if (restoredQueue) this.selectQueue(restoredQueue.value);
+      const status = this.queueStatuses().find((option) => option === queue['status']);
+      this.statusFilter.set(status ?? '');
+    }
+    let previousCompany = this.auth.activeCompanyId();
+    effect(() => {
+      const companyId = this.auth.activeCompanyId();
+      if (companyId !== previousCompany) this.clearFilters();
+      previousCompany = companyId;
+      if (companyId) {
+        this.orders.set([]);
+        this.quickDialog()?.nativeElement.close();
+        this.printOrder.set(null);
+        this.assignees.set([]);
+        this.clients.set([]);
+        this.form.reset();
+        this.clientSearch.set('');
+        this.beforePhoto.set(null);
+        this.afterPhoto.set(null);
+        void this.load(companyId);
+      }
+    });
+  }
+
+  openOrderDialog(): void {
+    this.message.set('');
+    this.orderDetailsStep.set(false);
+    this.clientStepMode.set('select');
+    const dialog = this.orderDialog().nativeElement;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  selectClient(client: Client): void {
+    this.form.controls.clientId.setValue(client.id);
+    this.clientSearch.set(client.name);
+    this.clientStepError.set('');
+  }
+
+  async continueClientStep(): Promise<void> {
+    if (this.clientSaving()) return;
+    if (this.clientStepMode() === 'select') {
+      const clientId = this.form.controls.clientId.value;
+      if (clientId) await this.openClientDevices(clientId);
+      return;
+    }
+    if (this.clientStepMode() === 'new-client') {
+      await this.createClientForOrder();
+      return;
+    }
+
+    const selectedId = this.selectedDeviceId();
+    if (selectedId) {
+      const device = this.clientDevices().find((item) => item.id === selectedId);
+      if (!device) return;
+      this.form.controls.intake.controls.deviceId.setValue(device.id);
+      this.form.controls.intake.controls.deviceModel.setValue(device.model);
+      this.orderDetailsStep.set(true);
+      return;
+    }
+
+    const company = this.auth.activeCompanyId();
+    const clientId = this.form.controls.clientId.value;
+    const model = this.newDeviceModel().trim();
+    if (!company || !clientId || model.length < 2) return;
+    this.clientSaving.set(true);
+    this.clientStepError.set('');
+    try {
+      const deviceId = await this.clientsService.createDevice(company, clientId, model);
+      const device: ClientDevice = {
+        id: deviceId,
+        company_id: company,
+        client_id: clientId,
+        model,
+        created_at: new Date().toISOString(),
+      };
+      this.clientDevices.update((items) =>
+        items.some((item) => item.id === deviceId) ? items : [...items, device],
+      );
+      this.selectedDeviceId.set(deviceId);
+      this.form.controls.intake.controls.deviceId.setValue(deviceId);
+      this.form.controls.intake.controls.deviceModel.setValue(model);
+      this.orderDetailsStep.set(true);
+    } catch (error) {
+      this.clientStepError.set(
+        error instanceof Error ? error.message : 'Não foi possível cadastrar o aparelho.',
+      );
+    } finally {
+      this.clientSaving.set(false);
+    }
+  }
+
+  async openClientDevices(clientId: string): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    if (!company) return;
+    this.deviceLoading.set(true);
+    this.clientStepError.set('');
+    this.selectedDeviceId.set(null);
+    this.newDeviceModel.set('');
+    this.form.controls.intake.controls.deviceId.setValue('');
+    this.form.controls.intake.controls.deviceModel.setValue('');
+    try {
+      const devices = await this.clientsService.listDevices(company, clientId);
+      if (company !== this.auth.activeCompanyId()) return;
+      this.clientDevices.set(devices);
+      this.showNewDevice.set(devices.length === 0);
+      this.clientStepMode.set('devices');
+    } catch (error) {
+      this.clientStepError.set(
+        error instanceof Error ? error.message : 'Não foi possível carregar os aparelhos.',
+      );
+    } finally {
+      this.deviceLoading.set(false);
+    }
+  }
+
+  async createClientForOrder(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const { name, phone, email, personType, document } = this.newClientForm.getRawValue();
+    if (!company || this.newClientForm.invalid || this.clientSaving()) return;
+    if (!this.isValidClientDocument(document, personType)) {
+      this.clientStepError.set(personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.');
+      return;
+    }
+    this.clientSaving.set(true);
+    this.clientStepError.set('');
+    try {
+      const clientId = await this.clientsService.create(
+        company,
+        name,
+        phone || null,
+        email,
+        personType,
+        document,
+      );
+      if (company !== this.auth.activeCompanyId()) return;
+      const client: Client = {
+        id: clientId,
+        company_id: company,
+        name: name.trim(),
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        person_type: personType,
+        document: document.trim() || null,
+        created_at: new Date().toISOString(),
+      };
+      this.clients.update((items) => [...items, client].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      this.form.controls.clientId.setValue(clientId);
+      this.clientSearch.set(client.name);
+      this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+      await this.openClientDevices(clientId);
+    } catch (error) {
+      this.clientStepError.set(
+        error instanceof Error ? error.message : 'Não foi possível cadastrar o cliente.',
+      );
+    } finally {
+      this.clientSaving.set(false);
+    }
+  }
+
+  backClientStep(): void {
+    if (this.clientStepMode() === 'devices') {
+      this.clientStepMode.set('select');
+      this.selectedDeviceId.set(null);
+      return;
+    }
+    this.clientStepMode.set('select');
+    this.clientStepError.set('');
+  }
+
+  formatNewClientDocument(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const type = this.newClientForm.controls.personType.value;
+    const digits = input.value.replace(/\D/g, '').slice(0, type === 'fisica' ? 11 : 14);
+    const formatted =
+      type === 'fisica'
+        ? digits.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+        : digits.replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+    this.newClientForm.controls.document.setValue(formatted);
+  }
+
+  private isValidClientDocument(value: string, type: PersonType): boolean {
+    const digits = value.replace(/\D/g, '');
+    if (!digits) return true;
+    if (type === 'fisica') {
+      if (!/^\d{11}$/.test(digits) || /^([0-9])\1{10}$/.test(digits)) return false;
+      const check = (base: string, factor: number) => {
+        const rest = ([...base].reduce((sum, digit, index) => sum + Number(digit) * (factor - index), 0) * 10) % 11;
+        return rest === 10 ? 0 : rest;
+      };
+      return check(digits.slice(0, 9), 10) === Number(digits[9]) && check(digits.slice(0, 10), 11) === Number(digits[10]);
+    }
+    if (!/^\d{14}$/.test(digits) || /^([0-9])\1{13}$/.test(digits)) return false;
+    const digit = (base: string, weights: number[]) => {
+      const total = [...base].reduce((sum, current, index) => sum + Number(current) * weights[index], 0);
+      const rest = total % 11;
+      return rest < 2 ? 0 : 11 - rest;
+    };
+    return digit(digits.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[12]) &&
+      digit(digits.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[13]);
+  }
+
+  openAuditDialog(): void {
+    if (!this.auth.canManageTeam()) return;
+    const today = this.dateInBrasilia(new Date().toISOString());
+    const period = this.monthPeriod(today);
+    this.auditStart.set(period.start);
+    this.auditEnd.set(period.end);
+    this.auditPreset.set('month');
+    this.auditAllTime.set(false);
+    this.auditScope.set('all');
+    this.auditByStatus.set(true);
+    this.auditByAssignee.set(false);
+    this.auditPrepared.set(false);
+    this.auditOrders.set([]);
+    this.auditError.set('');
+    this.auditDialog().nativeElement.showModal();
+  }
+
+  selectAuditPeriod(preset: (typeof this.auditPeriodOptions)[number]['id']): void {
+    const today = this.dateInBrasilia(new Date().toISOString());
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    let start = today;
+    let end = today;
+    this.auditAllTime.set(preset === 'all');
+
+    switch (preset) {
+      case '30-days':
+        start = this.shiftDate(today, -29);
+        break;
+      case 'month':
+        ({ start, end } = this.monthPeriod(today));
+        break;
+      case 'previous-month':
+        start = this.dateString(year, month - 1, 1);
+        end = this.shiftDate(this.dateString(year, month, 1), -1);
+        break;
+      case '90-days':
+        start = this.shiftDate(today, -89);
+        break;
+      case 'quarter': {
+        const firstMonth = Math.floor((month - 1) / 3) * 3 + 1;
+        start = this.dateString(year, firstMonth, 1);
+        break;
+      }
+      case 'year':
+        start = `${year}-01-01`;
+        break;
+      case 'previous-year':
+        start = `${year - 1}-01-01`;
+        end = `${year - 1}-12-31`;
+        break;
+      case '12-months':
+        start = this.shiftDate(today, -364);
+        break;
+      case 'all': {
+        const dates = this.orders().map((order) => this.dateInBrasilia(order.created_at)).sort();
+        start = dates[0] ?? today;
+        break;
+      }
+    }
+
+    this.auditPreset.set(preset);
+    this.auditStart.set(start);
+    this.auditEnd.set(end);
+    this.invalidateAudit();
+  }
+
+  setAuditDate(field: 'start' | 'end', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    if (field === 'start') this.auditStart.set(value);
+    else this.auditEnd.set(value);
+    this.auditPreset.set('custom');
+    this.auditAllTime.set(false);
+    this.invalidateAudit();
+  }
+
+  invalidateAudit(): void {
+    this.auditPrepared.set(false);
+    this.auditError.set('');
+  }
+
+  checked(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
+  }
+
+  async prepareAudit(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const start = this.auditStart();
+    const end = this.auditEnd();
+    if (!company || !this.auth.canManageTeam() || this.auditLoading()) return;
+    if (!this.isValidAuditDate(start) || !this.isValidAuditDate(end) || start > end) {
+      this.auditError.set('Informe um período válido.');
+      return;
+    }
+
+    this.auditLoading.set(true);
+    this.auditError.set('');
+    this.auditPrepared.set(false);
+    try {
+      const orders = await this.ordersService.listForAudit(company, {
+        start,
+        end,
+        allTime: this.auditAllTime(),
+      });
+      if (company !== this.auth.activeCompanyId()) return;
+      this.auditOrders.set(orders);
+      if (this.auditAllTime() && orders.length) {
+        this.auditStart.set(this.dateInBrasilia(orders[0].created_at));
+      }
+      this.auditGeneratedAt.set(
+        new Intl.DateTimeFormat('pt-BR', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+          timeZone: 'America/Sao_Paulo',
+        }).format(new Date()),
+      );
+      this.auditPrepared.set(true);
+    } catch (error) {
+      this.auditError.set(
+        error instanceof Error ? error.message : 'Não foi possível gerar a auditoria.',
+      );
+    } finally {
+      this.auditLoading.set(false);
+    }
+  }
+
+  auditAssignee(order: Pick<ServiceOrderAuditRow, 'assigned_to'>): string {
+    return order.assigned_to
+      ? (this.assigneesById().get(order.assigned_to) ?? 'Responsável indisponível')
+      : 'Sem responsável';
+  }
+
+  formatAuditDate(value: string): string {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T12:00:00-03:00`)
+      : new Date(value);
+    return new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short',
+      timeZone: 'America/Sao_Paulo',
+    }).format(date);
+  }
+
+  exportAuditCsv(): void {
+    if (!this.auditPrepared() || !this.auditFilteredOrders().length) return;
+    const rows = [
+      ['Grupo', 'OS', 'Data de entrada', 'Cliente', 'Aparelho', 'Status', 'Responsável', 'Prazo', 'Problema informado'],
+    ];
+    for (const group of this.auditGroups()) {
+      for (const order of group.orders) {
+        rows.push([
+          group.label,
+          this.formatNumber(order.number),
+          this.formatAuditDate(order.created_at),
+          order.clients?.name ?? 'Não informado',
+          order.device_model ?? '',
+          serviceOrderStatusLabels[order.status],
+          this.auditAssignee(order),
+          order.completion_due_on ? this.formatAuditDate(order.completion_due_on) : '',
+          order.problem_description,
+        ]);
+      }
+    }
+    const csvCell = (value: string) => {
+      const safe = /^[\s\uFEFF]*[=+\-@]/.test(value) ? `'${value}` : value;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
+    const contents = '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([contents], { type: 'text/csv;charset=utf-8' }));
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = `auditoria-os-${this.auditStart()}-a-${this.auditEnd()}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  printAudit(): void {
+    if (!this.auditPrepared() || !this.auditFilteredOrders().length) return;
+    this.auditDialog().nativeElement.close();
+    this.auditPrinting.set(true);
+    setTimeout(() => this.document.defaultView?.print(), 0);
+  }
+
+  resetPrintState(): void {
+    this.resetQueuePrint();
+    this.auditPrinting.set(false);
+  }
+
+  private monthPeriod(today = this.dateInBrasilia(new Date().toISOString())): {
+    start: string;
+    end: string;
+  } {
+    return { start: today.slice(0, 8) + '01', end: today };
+  }
+
+  private shiftDate(value: string, days: number): string {
+    const date = new Date(`${value}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  private dateString(year: number, month: number, day: number): string {
+    return new Date(Date.UTC(year, month - 1, day, 12)).toISOString().slice(0, 10);
+  }
+
+  private dateInBrasilia(value: string): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(value));
+  }
+
+  private isValidAuditDate(value: string): boolean {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`));
+  }
+
+  setSort(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.sort.set(value === 'oldest' || value === 'newest' ? value : 'default');
+  }
+
+  selectQueue(queue: (typeof this.queueOptions)[number]['value']): void {
+    this.queueFilter.set(queue);
+    const status = this.statusFilter();
+    if (status && !this.queueStatuses().includes(status)) this.statusFilter.set('');
+  }
+
+  setStatusFilter(event: Event): void {
+    this.statusFilter.set((event.target as HTMLSelectElement).value as ServiceOrderStatus | '');
+  }
+
+  clearFilters(): void {
+    this.orderSearch.set('');
+    this.statusFilter.set('');
+    this.queueFilter.set('all');
+    this.assigneeFilter.set('');
+    this.overdueOnly.set(false);
+  }
+
+  assigneeLabel(order: ServiceOrder): string {
+    return order.assigned_to
+      ? (this.assigneesById().get(order.assigned_to) ?? 'Responsável indisponível')
+      : 'Sem responsável';
+  }
+
+  overdue(order: Pick<ServiceOrder, 'completion_due_on' | 'status'>): boolean {
+    return isCompletionOverdue(order, this.today());
+  }
+
+  reload(): void {
+    const companyId = this.auth.activeCompanyId();
+    if (companyId) void this.load(companyId);
+  }
+
+  private normalize(value: string): string {
+    return value
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  searchInput(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  selectedClientName(): string {
+    const selectedId = this.form.controls.clientId.value;
+    return this.clients().find((client) => client.id === selectedId)?.name ?? 'Cliente';
+  }
+
+  clientInitials(name: string): string {
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toLocaleUpperCase('pt-BR'))
+      .join('');
+  }
+
+  selectPhoto(input: HTMLInputElement, selection: WritableSignal<File | null>): void {
+    const photo = input.files?.[0];
+    if (photo) selection.set(photo);
+    input.value = '';
+  }
+
+  formatNumber(number: number): string {
+    return String(number).padStart(5, '0');
+  }
+
+  readonly statusLabel = (status: ServiceOrder['status']) => serviceOrderStatusLabels[status];
+
+  formatDate(value: string): string {
+    return new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(value));
+  }
+
+  async submit(): Promise<void> {
+    const companyId = this.auth.activeCompanyId();
+    if (!companyId || this.form.invalid || this.saving() || this.loading()) {
+      return;
+    }
+
+    const intake = this.form.controls.intake.getRawValue();
+    const checks: IntakeChecks = {};
+    for (const { key } of intakeItems) {
+      const value = intake.checks[key];
+      if (value) checks[key] = value;
+    }
+    const beforePhoto = this.beforePhoto();
+    const afterPhoto = this.afterPhoto();
+    this.saving.set(true);
+    this.error.set(false);
+    this.message.set('');
+
+    try {
+      const orderId = await this.ordersService.create(
+        companyId,
+        this.form.controls.clientId.value,
+        this.form.controls.problemDescription.value,
+        this.form.controls.internalNotes.value,
+        {
+          deviceId: intake.deviceId || null,
+          deviceModel: intake.deviceModel,
+          accessories: intake.accessories,
+          checks,
+          finalReport: intake.finalReport,
+        },
+      );
+      try {
+        await this.ordersService.uploadPhotos(companyId, orderId, beforePhoto, afterPhoto);
+        this.message.set('Ordem de serviço criada com sucesso.');
+      } catch {
+        this.error.set(true);
+        this.message.set('A ordem de serviço foi criada, mas houve falha no envio das fotos.');
+      }
+      if (this.auth.activeCompanyId() !== companyId) return;
+      this.form.reset({ clientId: '', problemDescription: '', internalNotes: '' });
+      this.orderDetailsStep.set(false);
+      this.clientSearch.set('');
+      this.beforePhoto.set(null);
+      this.afterPhoto.set(null);
+      this.orderDialog().nativeElement.close();
+      await this.load(companyId);
+    } catch (error) {
+      this.error.set(true);
+      this.message.set(error instanceof Error ? error.message : 'Não foi possível criar a OS.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async load(companyId: string): Promise<void> {
+    const version = ++this.loadVersion;
+    this.loading.set(true);
+    this.loadError.set('');
+    try {
+      const [clients, orders, assignees] = await Promise.all([
+        this.clientsService.list(companyId),
+        this.ordersService.list(companyId),
+        this.ordersService.listAssignees(companyId),
+      ]);
+      if (this.loadVersion !== version || this.auth.activeCompanyId() !== companyId) return;
+      this.clients.set(clients);
+      this.orders.set(orders);
+      this.assignees.set(assignees);
+      if (
+        !['', 'unassigned'].includes(this.assigneeFilter()) &&
+        !this.assigneesById().has(this.assigneeFilter())
+      ) {
+        this.assigneeFilter.set('');
+      }
+
+      const preselectedClientId = this.route.snapshot.queryParamMap.get('cliente');
+      if (preselectedClientId && !this.preselectedClientHandled) {
+        const preselected = clients.find((item) => item.id === preselectedClientId);
+        if (preselected) {
+          this.preselectedClientHandled = true;
+          this.selectClient(preselected);
+          this.openOrderDialog();
+        }
+      }
+    } catch (error) {
+      if (this.loadVersion === version && this.auth.activeCompanyId() === companyId) {
+        this.loadError.set(
+          error instanceof Error ? error.message : 'Não foi possível carregar os dados.',
+        );
+      }
+    } finally {
+      if (this.loadVersion === version && this.auth.activeCompanyId() === companyId)
+        this.loading.set(false);
+    }
+  }
+}

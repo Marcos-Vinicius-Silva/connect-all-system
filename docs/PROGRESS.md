@@ -1,0 +1,94 @@
+# Progresso
+
+## Etapa 1
+
+Implementados o scaffold Angular, a arquitetura inicial, o layout responsivo, os temas, a tela de login, o dashboard com estados de dados indisponíveis, a configuração do Supabase e os testes de navegação.
+
+## Etapa 2
+
+Implementadas autenticação por sessão do Supabase, proteção das rotas internas, seleção de empresa ativa, logout e vínculo obrigatório para acessar o painel.
+
+Criados o esquema de empresas, perfis e vínculos, com RLS e função segura para criação da empresa inicial. O usuário autenticado sem vínculo é dirigido ao cadastro da primeira empresa, que cria o vínculo como proprietário.
+
+A URL e a chave publicável estão configuradas. É necessário aplicar todas as migrations do diretório `supabase/migrations/` no projeto Supabase.
+
+## Etapa 3
+
+Implementado o cadastro essencial de clientes, com nome, telefone, pessoa física ou jurídica, CPF/CNPJ válido, e-mail opcional, busca rápida e link para WhatsApp. A relação pertence à empresa ativa; telefone e documento são únicos dentro da empresa.
+
+## Etapa 4
+
+Implementada a criação inicial de ordens de serviço vinculadas a um único cliente da empresa ativa. Cada OS recebe número único da empresa, começa com status aberto e registra sua criação no histórico.
+
+O cadastro de cliente oferece abertura direta da OS já vinculada. Na OS, o cliente pode ser encontrado por escrita em nome, telefone, CPF ou CNPJ. Fotos privadas antes e depois podem ser anexadas à OS.
+
+A listagem abre os detalhes da OS, com dados do cliente, fotos, transições de status e histórico. A migration `202612070001_change_service_order_status.sql` valida o vínculo com a empresa, protege contra alterações concorrentes de status e mantém a atualização e o histórico na mesma transação.
+
+A migration de status foi aplicada ao projeto Connect All System no Supabase pelo editor SQL. Foram verificadas a execução da função por usuários autenticados, o bloqueio de acesso anônimo e de atualização direta, a leitura do histórico e a privacidade do bucket de fotos.
+
+Na criação da OS, as fotos de antes e depois podem ser escolhidas no dispositivo ou capturadas pela câmera nativa em navegadores compatíveis.
+
+O painel inicial exibe contagens de ordens abertas, em diagnóstico, em reparo e prontas para retirada, com atalhos para a lista filtrada. Na lista, a busca por número da OS, nome ou telefone pode ser combinada com o status.
+
+Os detalhes da OS oferecem mensagem de status para WhatsApp e comprovante para impressão ou PDF. O comprovante mostra empresa, OS, cliente, abertura, status e problema informado. As observações internas, fotos e histórico ficam fora do comprovante.
+
+As ordens também podem ser consultadas em um quadro por status. O quadro reaproveita busca e filtros, conta os resultados por etapa, apresenta as mais antigas primeiro e abre os detalhes da OS pelo cartão.
+
+A lista e o quadro permitem ordenar as OS por antiguidade. O link de retorno dos detalhes restaura a visualização, a busca, o status e a ordenação da mesma empresa sem incluir o termo de busca na URL.
+
+A abertura da OS permite registrar marca e modelo, acessórios entregues e testes de alimentação, tela/toque e carregamento. A migration de conferência foi aplicada no Supabase. As três colunas e as permissões de execução da função foram verificadas.
+Os formulários de novo cliente e nova OS abrem em modais. O cadastro de cliente mantém o atalho para abrir uma OS com o cliente selecionado.
+
+Os detalhes da OS permitem imprimir uma etiqueta de bancada com empresa, número da ordem e modelo do aparelho, quando informado. A lista e o quadro exibem o modelo e aceitam a busca por marca e modelo.
+
+O tema claro e escuro usa tons neutros, com cor reservada a estados que pedem atenção. A navegação fixa no celular dá acesso direto a Painel, Clientes e Ordens. O painel mostra a contagem de OS aguardando aprovação e abre a fila filtrada.
+
+## Acompanhamento da OS pelo cliente
+
+Os detalhes da OS permitem gerar e copiar o link de acompanhamento, compartilhá-lo pelo WhatsApp e salvar uma previsão opcional de retirada. A consulta pública fica em `/acompanhar` e usa um token no fragmento da URL. A migration `202612080004_add_order_tracking.sql` foi aplicada no Supabase em 08/12/2026. Foram verificados o RLS, a privacidade da tabela, as permissões de consulta e gravação e o retorno vazio para um token inválido.
+
+## Orçamento com aprovação online
+
+Adicionada a publicação de orçamentos versionados nos detalhes da OS, com peças, mão de obra e opção de peça similar. O cliente responde em `/orcamento` pelo link compartilhado no WhatsApp. A equipe acompanha as respostas na OS. A migration `202612080005_add_order_quotes.sql` foi aplicada no Supabase em 08/12/2026. O banco confirmou o RLS, a privacidade da tabela, as permissões das funções públicas e de publicação e o retorno vazio para token inválido.
+
+## Posição das notificações
+
+Os alertas compartilhados aparecem empilhados no canto inferior esquerdo da tela. No celular, o painel mantém os avisos acima da navegação fixa. Os formulários em diálogo exibem os próprios alertas sobre o modal.
+
+## Responsável e prazo de conclusão
+
+Os detalhes da OS permitem definir o responsável e a data prevista de conclusão. A lista e o quadro exibem esses dados e oferecem filtros por responsável, sem responsável e atraso. A migration `202612080006_add_order_assignment.sql` foi aplicada ao Supabase em 08/12/2026. Foram confirmados os campos, o vínculo com a equipe da loja e o bloqueio de acesso anônimo e de atualização direta. A migration é compatível com bancos que ainda não receberam a coluna de suspensão de membros.
+
+## Estoque de peças e compras
+
+Adicionada a área Estoque para cadastro, saldo disponível, estoque baixo, movimentações e pedidos com várias peças. Os detalhes da OS permitem reservar, baixar, liberar e estornar peças conforme o perfil. A migration `202612080007_add_stock_and_purchases.sql` foi aplicada no Supabase em 08/12/2026. Foram confirmados o RLS das quatro tabelas, os bloqueios de acesso anônimo e escrita direta, as permissões de reserva e o gatilho de encerramento da OS. A página de estoque e compras carregou com a sessão autenticada.
+
+## Pagamentos e saldo a receber
+
+Os detalhes da OS exibem total, recebido, saldo pendente e histórico. A migration `202612080008_add_order_payments.sql` foi aplicada no Supabase em 08/12/2026 e a consulta funcionou na interface autenticada. Os testes no banco local cobriram sinal, duplicidade, parcelas, limite de saldo, orçamento aprovado, estorno, acesso entre lojas e recebimento após entrega.
+
+## Aceite na entrada e na retirada
+
+A seção Aceites do cliente permite emitir links e consultar confirmações por OS. A migration `202612080009_add_order_acceptances.sql` foi aplicada no Supabase em 08/12/2026. A seção carregou em uma OS no sistema autenticado. Os testes em banco local validaram isolamento por loja, preservação do checklist, resposta única, invalidação de link anterior de retirada e confirmação após a entrega.
+
+## Retorno em garantia
+
+A seção Retornos em garantia permite abrir uma nova OS e consultar o histórico das ordens vinculadas. A migration `202612080010_add_warranty_returns.sql` foi aplicada no Supabase em 09/12/2026. Foram confirmadas as permissões e as chaves estrangeiras. O teste local validou criação, reenvio, vínculo, histórico e isolamento por loja.
+
+## Relatórios de operação
+
+O painel oferece o atalho Relatórios de operação para consultar entregas, pontualidade, retornos em garantia e fila atual por técnico. A página exporta o resultado do período consultado em CSV. A migration `202612090001_add_operations_report.sql` foi aplicada no Supabase em 09/12/2026. As permissões foram verificadas em produção e os cálculos foram validados em banco local.
+
+## Leitura da etiqueta na bancada
+
+A etiqueta impressa inclui um QR code gerado na aplicação. Para uso no celular, o endereço do sistema usado na impressão precisa estar acessível pelo aparelho. O acesso à OS continua autenticado.
+
+## Apresentação da fila de OS
+
+A lista de ordens recebeu cabeçalho com chamada para nova OS, resumo responsivo de ordens em andamento, prontas, atrasadas e sem responsável, além de navegação horizontal nas filas em telas estreitas. Os indicadores são calculados com os dados já carregados e respeitam as regras existentes de prazo.
+
+O formulário de nova OS agora abre na etapa de seleção do cliente, com busca, cartões de seleção, atalho para cadastro de cliente e botão de continuação. A etapa seguinte reúne problema relatado, conferência do aparelho, fotos e observações internas.
+
+O fluxo foi ampliado com cadastro rápido de cliente (somente o nome obrigatório), seleção ou cadastro de aparelhos por cliente, registro do defeito e acessórios, checklist de entrada, fotos e laudo final opcional. O laudo pode ser revisado na tela de detalhes por proprietário, administrador ou técnico. A migration `202612150001_add_client_devices_and_optional_contacts.sql` cria o catálogo de aparelhos, associa os modelos já existentes nas OS, permite contatos opcionais e armazena o laudo final. Ela ainda precisa ser aplicada no Supabase.
+
+Proprietários e administradores podem abrir a auditoria de OS, escolher períodos rápidos ou datas personalizadas, incluir todas as OS do período ou aplicar a seleção corrente da lista, agrupar por status e/ou responsável e exportar CSV ou imprimir/salvar em PDF. A consulta percorre as páginas do período e omite telefone, documento, observações internas e anexos.

@@ -1,0 +1,210 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { Session, User } from '@supabase/supabase-js';
+import { Supabase } from './supabase';
+
+export type CompanyRole = 'owner' | 'admin' | 'manager' | 'employee';
+
+export const companyRoleLabels: Record<CompanyRole, string> = {
+  owner: 'Proprietário',
+  admin: 'Administrador',
+  manager: 'Técnico',
+  employee: 'Atendente',
+};
+
+export interface CompanyMembership {
+  companyId: string;
+  companyName: string;
+  role: CompanyRole;
+}
+
+interface MembershipRow {
+  role: CompanyMembership['role'];
+  companies: { id: string; name: string } | Array<{ id: string; name: string }> | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class Auth {
+  private readonly supabase = inject(Supabase);
+  private readonly activeCompanyKey = 'connect-all-active-company';
+
+  readonly session = signal<Session | null>(null);
+  readonly user = signal<User | null>(null);
+  readonly memberships = signal<CompanyMembership[]>([]);
+  readonly activeCompanyId = signal<string | null>(null);
+  readonly initialized = signal(false);
+  readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly activeMembership = computed(
+    () =>
+      this.memberships().find((membership) => membership.companyId === this.activeCompanyId()) ??
+      null,
+  );
+
+  readonly canManageTeam = computed(() => {
+    const role = this.activeMembership()?.role;
+    return role === 'owner' || role === 'admin';
+  });
+  readonly canManageStock = computed(() => {
+    const role = this.activeMembership()?.role;
+    return role === 'owner' || role === 'admin';
+  });
+  readonly canReserveStock = computed(
+    () => this.canManageStock() || this.activeMembership()?.role === 'manager',
+  );
+
+  private initialization: Promise<void>;
+
+  constructor() {
+    this.initialization = this.initialize();
+  }
+
+  waitForInitialization(): Promise<void> {
+    return this.initialization;
+  }
+
+  async signIn(email: string, password: string): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a URL e a chave publicável do Supabase.');
+    }
+
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw new Error(this.translateAuthError(error.message));
+    }
+
+    this.session.set(data.session);
+    this.user.set(data.user);
+    await this.loadMemberships();
+  }
+
+  async signOut(): Promise<void> {
+    await this.supabase.client?.auth.signOut();
+    this.clearSession();
+  }
+
+  async createCompany(name: string, slug: string): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) {
+      throw new Error('Configure a URL e a chave publicável do Supabase.');
+    }
+
+    const normalizedSlug = slug
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if (!normalizedSlug) {
+      throw new Error('Informe um identificador válido para a empresa.');
+    }
+
+    const { error } = await client.rpc('create_company', {
+      company_name: name.trim(),
+      company_slug: normalizedSlug,
+    });
+
+    if (error) {
+      if (error.code === '23505' || error.code === '409') {
+        throw new Error('Esse identificador já está em uso. Escolha outro e tente novamente.');
+      }
+      throw new Error('Não foi possível criar a empresa. Verifique o nome e o identificador.');
+    }
+
+    await this.loadMemberships();
+  }
+
+  selectCompany(companyId: string): void {
+    if (!this.memberships().some((membership) => membership.companyId === companyId)) {
+      return;
+    }
+
+    this.activeCompanyId.set(companyId);
+    localStorage.setItem(this.activeCompanyKey, companyId);
+  }
+
+  private async initialize(): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) {
+      this.initialized.set(true);
+      return;
+    }
+
+    const { data } = await client.auth.getSession();
+    this.applySession(data.session);
+
+    client.auth.onAuthStateChange((_event, session) => {
+      this.applySession(session);
+      if (session) {
+        void this.loadMemberships();
+      } else {
+        this.clearSession();
+      }
+    });
+
+    if (data.session) {
+      await this.loadMemberships();
+    }
+
+    this.initialized.set(true);
+  }
+
+  private applySession(session: Session | null): void {
+    this.session.set(session);
+    this.user.set(session?.user ?? null);
+  }
+
+  private clearSession(): void {
+    this.session.set(null);
+    this.user.set(null);
+    this.memberships.set([]);
+    this.activeCompanyId.set(null);
+    localStorage.removeItem(this.activeCompanyKey);
+  }
+
+  async loadMemberships(): Promise<void> {
+    const client = this.supabase.client;
+    const userId = this.user()?.id;
+    if (!client || !userId) {
+      return;
+    }
+
+    const { data, error } = await client
+      .from('company_memberships')
+      .select('role, company_id, companies(id, name)')
+      .eq('user_id', userId)
+      .order('company_id');
+
+    if (this.user()?.id !== userId) return;
+    if (error) {
+      this.memberships.set([]);
+      this.activeCompanyId.set(null);
+      return;
+    }
+
+    const memberships = ((data ?? []) as MembershipRow[]).flatMap((row) => {
+      const company = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+      if (!company?.id || !company?.name) {
+        return [];
+      }
+
+      return [{ companyId: company.id, companyName: company.name, role: row.role }];
+    });
+
+    this.memberships.set(memberships);
+
+    const storedCompanyId = localStorage.getItem(this.activeCompanyKey);
+    const selected = memberships.find((membership) => membership.companyId === storedCompanyId);
+    this.activeCompanyId.set(selected?.companyId ?? memberships[0]?.companyId ?? null);
+  }
+
+  private translateAuthError(message: string): string {
+    if (message.includes('Invalid login credentials')) {
+      return 'E-mail ou senha inválidos.';
+    }
+    if (message.includes('Email not confirmed')) {
+      return 'Confirme o e-mail antes de entrar.';
+    }
+    return 'Não foi possível entrar. Tente novamente.';
+  }
+}

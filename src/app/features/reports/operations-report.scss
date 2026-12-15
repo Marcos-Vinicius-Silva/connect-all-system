@@ -1,0 +1,95 @@
+.report,
+form,
+label,
+.metrics,
+section {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.report {
+  max-width: 68rem;
+  margin-inline: auto;
+}
+
+:is(h1, h2, p, dl, dd) {
+  margin: 0;
+}
+
+form,
+.metrics > div,
+.table-scroll {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button {
+  min-height: 2.75rem;
+  justify-self: start;
+}
+
+dd {
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+small {
+  color: var(--muted);
+}
+
+.results-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.65rem;
+  text-align: right;
+}
+th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 36rem) {
+  form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 68rem) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

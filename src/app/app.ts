@@ -1,12 +1,10 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { AlertStack } from './shared/alert-stack';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  imports: [RouterOutlet, AlertStack],
+  template: '<router-outlet /><app-alert-stack />',
 })
-export class App {
-  protected readonly title = signal('connect-all-system');
-}
+export class App {}
