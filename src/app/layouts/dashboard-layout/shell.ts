@@ -49,6 +49,11 @@ import { Theme } from '../../core/services/theme';
           >
             <i class="bi bi-box-seam" aria-hidden="true"></i><span class="nav-text">Estoque</span>
           </a>
+          @if (auth.isPlatformAdmin()) {
+            <a class="nav-link" routerLink="/gestao-lojas" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Gestão de lojas">
+              <i class="bi bi-shop" aria-hidden="true"></i><span class="nav-text">Lojas</span>
+            </a>
+          }
           @if (auth.canManageTeam()) {
             <a
               class="nav-link"
