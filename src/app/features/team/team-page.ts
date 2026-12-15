@@ -17,6 +17,7 @@ import { Team, TeamInvite, TeamMember, TeamRole } from '../../core/services/team
         <section class="team-card">
           <h2>Convidar pessoa</h2>
           <form [formGroup]="form" (ngSubmit)="invite()">
+            <label>Nome completo <input type="text" formControlName="fullName" maxlength="120" autocomplete="name" /></label>
             <label>E-mail <input type="email" formControlName="email" maxlength="254" /></label>
             <label>
               Perfil
@@ -44,7 +45,8 @@ import { Team, TeamInvite, TeamMember, TeamRole } from '../../core/services/team
             <h2>Acessos da loja</h2>
             @for (member of members(); track member.user_id) {
               <article class="team-person">
-                <strong>{{ member.email }}</strong>
+                <strong>{{ member.full_name }}</strong>
+                <span>{{ member.email }}</span>
                 <span>{{ labels[member.role] }} · {{ member.enabled ? 'Ativo' : 'Suspenso' }}</span>
                 @if (canEdit(member)) {
                   <label>
@@ -72,7 +74,8 @@ import { Team, TeamInvite, TeamMember, TeamRole } from '../../core/services/team
             <h2>Convites pendentes</h2>
             @for (item of invites(); track item.token) {
               <article class="team-person">
-                <strong>{{ item.email }}</strong>
+                <strong>{{ item.full_name }}</strong>
+                <span>{{ item.email }}</span>
                 <span
                   >{{ labels[item.role] }} · Expira em
                   {{ item.expires_at | date: 'dd/MM/yyyy HH:mm' }}</span
@@ -113,6 +116,7 @@ export class TeamPage {
     this.auth.isPlatformAdmin() ? ['owner', 'admin', 'manager', 'employee'] : ['manager', 'employee'],
   );
   readonly form = inject(FormBuilder).nonNullable.group({
+    fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     role: ['employee' as TeamRole, Validators.required],
   });
@@ -142,10 +146,10 @@ export class TeamPage {
   }
 
   async invite(): Promise<void> {
-    const { email, role } = this.form.getRawValue();
+    const { fullName, email, role } = this.form.getRawValue();
     if (this.form.invalid || !this.assignableRoles().includes(role)) return;
     await this.change(async (company) => {
-      await this.team.invite(company, email, role);
+      await this.team.invite(company, fullName, email, role);
       if (company === this.auth.activeCompanyId()) this.form.reset();
     }, 'Convite gerado. Copie o link na lista de convites.');
   }
