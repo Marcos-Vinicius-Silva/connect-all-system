@@ -110,9 +110,7 @@ export class TeamPage {
   readonly busy = signal(false);
   readonly feedback = signal<AlertMessage | null>(null);
   readonly assignableRoles = computed<TeamRole[]>(() =>
-    this.auth.activeMembership()?.role === 'owner'
-      ? ['admin', 'manager', 'employee']
-      : ['manager', 'employee'],
+    this.auth.isPlatformAdmin() ? ['owner', 'admin', 'manager', 'employee'] : ['manager', 'employee'],
   );
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
@@ -133,7 +131,6 @@ export class TeamPage {
 
   canEdit(member: TeamMember): boolean {
     return (
-      member.role !== 'owner' &&
       member.user_id !== this.auth.user()?.id &&
       this.assignableRoles().includes(member.role)
     );
