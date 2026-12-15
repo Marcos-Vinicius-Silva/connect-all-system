@@ -391,6 +391,22 @@ import { OrderTrackingPanel } from './order-tracking-panel';
           aria-labelledby="detail-historico"
         >
           <h2 id="detail-historico" tabindex="-1">{{ sectionLabels.historico }}</h2>
+          <section class="card" aria-labelledby="order-activity">
+            <h2 id="order-activity">Histórico de atividades</h2>
+            @if (!detail.activity.length) {
+              <p>Nenhuma atividade registrada ainda.</p>
+            } @else {
+              <ol>
+                @for (activity of detail.activity; track activity.id) {
+                  <li>
+                    <strong>{{ activity.action }}</strong>
+                    <span class="actor">{{ activity.actor_name }}</span>
+                    <time [attr.datetime]="activity.occurred_at">{{ formatDate(activity.occurred_at) }}</time>
+                  </li>
+                }
+              </ol>
+            }
+          </section>
           <section class="card" aria-labelledby="order-history">
             <h2 id="order-history">Histórico de status</h2>
             @if (!detail.history.length) {
