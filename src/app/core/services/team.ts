@@ -4,7 +4,12 @@ import { Supabase } from './supabase';
 
 export type TeamRole = CompanyRole;
 
-export interface InvitableCompany {\n  id: string;\n  name: string;\n}\n\nexport interface TeamMember {
+export interface InvitableCompany {
+  id: string;
+  name: string;
+}
+
+export interface TeamMember {
   user_id: string;
   full_name: string;
   email: string;
@@ -24,7 +29,13 @@ export interface TeamInvite {
 export class Team {
   private readonly supabase = inject(Supabase);
 
-  async listInvitableCompanies(): Promise<InvitableCompany[]> {\n    const { data, error } = await this.client.rpc('list_invitable_companies');\n    if (error) throw error;\n    return (data ?? []) as InvitableCompany[];\n  }\n\n  async list(company: string): Promise<{ members: TeamMember[]; invites: TeamInvite[] }> {
+  async listInvitableCompanies(): Promise<InvitableCompany[]> {
+    const { data, error } = await this.client.rpc('list_invitable_companies');
+    if (error) throw error;
+    return (data ?? []) as InvitableCompany[];
+  }
+
+  async list(company: string): Promise<{ members: TeamMember[]; invites: TeamInvite[] }> {
     const [members, invites] = await Promise.all([
       this.client.rpc('list_company_team', { target_company: company }),
       this.client.rpc('list_company_invites', { target_company: company }),
