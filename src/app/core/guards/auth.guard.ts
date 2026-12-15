@@ -18,10 +18,10 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 
   if (!auth.isAuthenticated()) {
     const next = orderLoginDestination(state.url);
-    return router.createUrlTree(['/login'], { queryParams: next ? { next } : undefined });
+    return router.createUrlTree(['/lojas'], { queryParams: next ? { next } : undefined });
   }
   if (!auth.activeMembership()) {
-    return router.createUrlTree(['/criar-empresa']);
+    return router.createUrlTree(['/lojas']);
   }
 
   return true;
@@ -37,7 +37,7 @@ export const guestGuard: CanActivateFn = async (route) => {
   }
   const next = orderLoginDestination(route.queryParamMap.get('next'));
   if (next && auth.activeMembership()) return router.parseUrl(next);
-  return router.createUrlTree([auth.activeMembership() ? '/dashboard' : '/criar-empresa']);
+  return router.createUrlTree([auth.activeMembership() ? '/dashboard' : '/lojas']);
 };
 
 export const teamGuard: CanActivateFn = async () => {
