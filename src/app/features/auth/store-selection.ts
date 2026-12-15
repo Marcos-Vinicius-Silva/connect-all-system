@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Supabase } from '../../core/services/supabase';
 import { Theme } from '../../core/services/theme';
 
@@ -48,6 +48,7 @@ export class StoreSelectionPage {
   readonly theme = inject(Theme);
   private readonly supabase = inject(Supabase);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly stores = signal<StoreOption[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -76,6 +77,9 @@ export class StoreSelectionPage {
   }
 
   continueToLogin(store: StoreOption): void {
-    void this.router.navigate(['/login'], { queryParams: { loja: store.company_id } });
+    const next = this.route.snapshot.queryParamMap.get('next');
+    void this.router.navigate(['/login'], {
+      queryParams: { loja: store.company_id, nome: store.label, ...(next ? { next } : {}) },
+    });
   }
 }
