@@ -36,8 +36,9 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
           ></i>
         </button>
         <div class="login-card">
+          <button type="button" class="back-link" (click)="backToStores()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar unidade</button>
           <h2>Acesse sua conta</h2>
-          <p class="muted">Entre no espaço da sua assistência técnica.</p>
+          <p class="muted">Unidade selecionada: <strong>{{ selectedStoreName }}</strong></p>
           <form [formGroup]="form" (ngSubmit)="submit()">
             <label for="email">E-mail</label>
             <input
@@ -60,8 +61,6 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
           </form>
           @if (error()) {
             <app-alert-banner [message]="error()" />
-          } @else {
-            <p class="muted status">A autenticação é realizada pelo Supabase.</p>
           }
         </div>
       </section>
@@ -76,6 +75,8 @@ export class Login {
   private readonly route = inject(ActivatedRoute);
   readonly submitting = signal(false);
   readonly error = signal('');
+  readonly selectedStoreId = this.route.snapshot.queryParamMap.get('loja') ?? '';
+  readonly selectedStoreName = this.route.snapshot.queryParamMap.get('nome') ?? 'Unidade selecionada';
   readonly form = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
@@ -84,7 +85,15 @@ export class Login {
     password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
 
+  backToStores(): void {
+    void this.router.navigate(['/lojas']);
+  }
+
   async submit(): Promise<void> {
+    if (!this.selectedStoreId) {
+      await this.router.navigate(['/lojas']);
+      return;
+    }
     if (this.form.invalid || this.submitting()) {
       return;
     }
@@ -93,10 +102,10 @@ export class Login {
     this.error.set('');
 
     try {
-      await this.auth.signIn(this.form.controls.email.value, this.form.controls.password.value);
+      await this.auth.signIn(this.form.controls.email.value, this.form.controls.password.value, this.selectedStoreId);
       const next = orderLoginDestination(this.route.snapshot.queryParamMap.get('next'));
       await this.router.navigateByUrl(
-        this.auth.activeMembership() ? (next ?? '/dashboard') : '/criar-empresa',
+        this.auth.activeMembership() ? (next ?? '/dashboard') : '/lojas',
       );
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Não foi possível entrar.');
