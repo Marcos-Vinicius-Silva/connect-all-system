@@ -12,8 +12,7 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
     <main class="login">
       <section class="login-story">
         <div class="brand">
-          <img class="brand-icon" src="favicon.png" width="40" height="40" alt="" /> Connect All
-          System
+          <img src="brand-logo.svg" width="280" height="68" style="width: min(100%, 280px); height: auto;" alt="Connect All System" />
         </div>
         <div>
           <p class="eyebrow">GESTÃO PARA ASSISTÊNCIAS TÉCNICAS</p>
