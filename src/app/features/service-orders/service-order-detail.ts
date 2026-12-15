@@ -424,7 +424,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                     <time [attr.datetime]="entry.changed_at">{{
                       formatDate(entry.changed_at)
                     }}</time>
-                    <span class="actor">ID do responsável: {{ entry.changed_by }}</span>
+                    <span class="actor">Consulte o nome do responsável no histórico de atividades acima.</span>
                     @if (entry.observations; as notes) {
                       <p class="notes">{{ notes }}</p>
                     }
