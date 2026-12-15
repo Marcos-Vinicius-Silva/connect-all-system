@@ -3,6 +3,7 @@ import {
   authGuard,
   guestGuard,
   orderCompanyGuard,
+  platformAdminGuard,
   teamGuard,
 } from './core/guards/auth.guard';
 
@@ -61,6 +62,11 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+      },
+      {
+        path: 'gestao-lojas',
+        canActivate: [platformAdminGuard],
+        loadComponent: () => import('./features/stores/store-admin').then((m) => m.StoreAdminPage),
       },
       {
         path: 'equipe',
