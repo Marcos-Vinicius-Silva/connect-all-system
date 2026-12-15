@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Connect All System",
+  "short_name": "Connect All",
+  "description": "Gestão de assistências técnicas de celulares e eletrônicos.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101723",
+  "theme_color": "#26272d",
+  "icons": [
+    {
+      "src": "/app-icon.svg?v=2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
