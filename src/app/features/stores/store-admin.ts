@@ -121,9 +121,15 @@ export class StoreAdminPage {
     } finally { this.busy.set(false); }
   }
 
-  edit(store: StoreOption): void {
-    this.editingId.set(store.company_id);
-    this.editForm.setValue({ name: store.label, slug: this.slugFromLabel(store.label) });
+  async edit(store: StoreOption): Promise<void> {
+    try {
+      const { data, error } = await this.client.from('companies').select('slug').eq('id', store.company_id).single();
+      if (error) throw error;
+      this.editingId.set(store.company_id);
+      this.editForm.setValue({ name: store.label, slug: data.slug });
+    } catch {
+      this.notify('Não foi possível carregar os dados atuais da loja.', true);
+    }
   }
 
   cancelEdit(): void { this.editingId.set(null); this.editForm.reset(); }
