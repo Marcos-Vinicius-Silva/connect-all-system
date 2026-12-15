@@ -91,38 +91,6 @@ export class Auth {
     this.clearSession();
   }
 
-  async createCompany(name: string, slug: string): Promise<void> {
-    const client = this.supabase.client;
-    if (!client) {
-      throw new Error('Configure a URL e a chave publicável do Supabase.');
-    }
-
-    const normalizedSlug = slug
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-
-    if (!normalizedSlug) {
-      throw new Error('Informe um identificador válido para a empresa.');
-    }
-
-    const { error } = await client.rpc('create_company', {
-      company_name: name.trim(),
-      company_slug: normalizedSlug,
-    });
-
-    if (error) {
-      if (error.code === '23505' || error.code === '409') {
-        throw new Error('Esse identificador já está em uso. Escolha outro e tente novamente.');
-      }
-      throw new Error('Não foi possível criar a empresa. Verifique o nome e o identificador.');
-    }
-
-    await this.loadMemberships();
-  }
-
   selectCompany(companyId: string): void {
     if (!this.memberships().some((membership) => membership.companyId === companyId)) {
       return;
