@@ -57,3 +57,11 @@ export const orderCompanyGuard: CanActivateFn = (route) => {
   if (company) auth.selectCompany(company);
   return true;
 };
+
+
+export const platformAdminGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  const router = inject(Router);
+  await auth.waitForInitialization();
+  return auth.isPlatformAdmin() || router.createUrlTree(['/dashboard']);
+};
