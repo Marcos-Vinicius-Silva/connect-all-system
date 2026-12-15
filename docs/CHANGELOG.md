@@ -126,3 +126,9 @@
 - Proprietários e administradores locais podem convidar somente Técnicos e Atendentes da própria loja.
 - Convites para Proprietário também passaram a ser aceitos de forma controlada, sempre conferindo o e-mail da conta autenticada.
 - Migration `202612150004_platform_admin_and_store_management.sql` aplicada e verificada no Supabase.
+
+
+## Identidade visual
+
+- Adicionado logotipo vetorial Connect All System às telas de acesso e navegação.
+- Substituído o ícone principal do navegador por favicon SVG, mantendo PNG como fallback.
