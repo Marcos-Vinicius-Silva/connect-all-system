@@ -73,8 +73,12 @@ export class Team {
     return data as string;
   }
 
-  async register(email: string, password: string): Promise<boolean> {
-    const { data, error } = await this.client.auth.signUp({ email, password });
+  async register(email: string, password: string, emailRedirectTo: string): Promise<boolean> {
+    const { data, error } = await this.client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo },
+    });
     if (error)
       throw new Error(
         'Não foi possível criar a conta. Confira os dados ou entre se já tem cadastro.',
