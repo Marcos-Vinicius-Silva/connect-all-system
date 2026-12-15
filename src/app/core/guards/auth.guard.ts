@@ -33,6 +33,10 @@ export const guestGuard: CanActivateFn = async (route) => {
   await auth.waitForInitialization();
 
   if (!auth.isAuthenticated()) {
+    if (!route.queryParamMap.get('loja')) {
+      const next = orderLoginDestination(route.queryParamMap.get('next'));
+      return router.createUrlTree(['/lojas'], { queryParams: next ? { next } : undefined });
+    }
     return true;
   }
   const next = orderLoginDestination(route.queryParamMap.get('next'));
