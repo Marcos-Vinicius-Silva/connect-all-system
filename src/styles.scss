@@ -483,3 +483,50 @@ dialog.audit-dialog::backdrop { background: #11182799; }
     display: none;
   }
 }
+
+
+/* Mobile: keep form fields in their own scroll area, separate from the action bar. */
+@media (max-width: 47.999rem) {
+  dialog.form-dialog:has(.client-step) .order-form {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  dialog.form-dialog:has(.client-step) .client-step,
+  dialog.form-dialog:has(.client-step) .order-details-step {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-block: 1rem 1.5rem;
+  }
+
+  dialog.form-dialog:has(.client-step) .order-dialog-footer {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    flex: none;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  dialog.form-dialog:has(.client-step) .order-dialog-footer:has(.back-button) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+
+  dialog.form-dialog:has(.client-step) .order-dialog-footer button {
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    margin: 0;
+  }
+
+  dialog.form-dialog:has(.client-step) .new-client-step > input,
+  dialog.form-dialog:has(.client-step) .split-fields > input,
+  dialog.form-dialog:has(.client-step) .split-fields > select {
+    scroll-margin-block: 1rem 1.5rem;
+  }
+}
