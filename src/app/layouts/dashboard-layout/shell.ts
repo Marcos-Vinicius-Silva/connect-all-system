@@ -9,8 +9,7 @@ import { Theme } from '../../core/services/theme';
     <div class="shell" [class.collapsed]="collapsed()">
       <aside id="navigation" class="sidebar">
         <a class="brand" routerLink="/dashboard" aria-label="Connect All System, painel inicial">
-          <img class="brand-icon" src="favicon.png" width="40" height="40" alt="" />
-          <span class="nav-text">Connect All<span class="brand-subtitle">SYSTEM</span></span>
+          <img class="brand-logo" src="brand-logo.svg" width="190" height="46" style="width: 190px; height: auto; max-width: 100%;" alt="Connect All System" />
         </a>
         <nav aria-label="Menu principal" [class.has-team]="auth.canManageTeam()">
           <a
@@ -69,7 +68,7 @@ import { Theme } from '../../core/services/theme';
       </aside>
       <div class="workspace">
         <header class="header">
-          <img class="brand-icon mobile-brand" src="favicon.png" width="40" height="40" alt="" />
+          <img class="brand-icon mobile-brand" src="favicon.svg" width="40" height="40" alt="" />
           <button
             type="button"
             class="icon-button desktop-toggle"
