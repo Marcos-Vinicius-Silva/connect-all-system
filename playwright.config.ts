@@ -24,7 +24,7 @@ export default defineConfig({
     },
     {
       name: 'chromium-mobile',
-      use: { ...devices['iPhone 13'] },
+      use: { ...devices['iPhone 13'], browserName: 'chromium' },
     },
   ],
   webServer: process.env['PLAYWRIGHT_BASE_URL']
