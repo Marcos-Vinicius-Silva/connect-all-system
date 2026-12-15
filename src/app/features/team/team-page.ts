@@ -3,7 +3,7 @@ import { DOCUMENT, DatePipe, Location } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Auth, companyRoleLabels } from '../../core/services/auth';
-import { Team, TeamInvite, TeamMember, TeamRole } from '../../core/services/team';
+import { Team, TeamInvite, TeamMember, TeamRole, InvitableCompany } from '../../core/services/team';
 
 @Component({
   imports: [AlertBanner, ReactiveFormsModule, DatePipe],
@@ -106,7 +106,7 @@ export class TeamPage {
   private version = 0;
 
   readonly labels = companyRoleLabels;
-  readonly members = signal<TeamMember[]>([]);
+  readonly companies = signal<InvitableCompany[]>([]);\n  readonly selectedCompanyId = signal<string | null>(null);\n  readonly members = signal<TeamMember[]>([]);
   readonly invites = signal<TeamInvite[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal(false);
@@ -116,7 +116,7 @@ export class TeamPage {
     this.auth.isPlatformAdmin() ? ['owner', 'admin', 'manager', 'employee'] : ['manager', 'employee'],
   );
   readonly form = inject(FormBuilder).nonNullable.group({
-    fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+    companyId: ['', Validators.required],\n    fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     role: ['employee' as TeamRole, Validators.required],
   });
@@ -133,7 +133,7 @@ export class TeamPage {
     });
   }
 
-  canEdit(member: TeamMember): boolean {
+  canManageAnyTeam(): boolean {\n    return this.auth.isPlatformAdmin() || this.auth.canManageTeam();\n  }\n\n  async loadCompanies(): Promise<void> {\n    try {\n      const companies = await this.team.listInvitableCompanies();\n      this.companies.set(companies);\n      const active = this.auth.activeCompanyId();\n      const preferred = companies.find((company) => company.id === active)?.id ?? companies[0]?.id ?? null;\n      if (preferred) {\n        this.selectedCompanyId.set(preferred);\n        this.form.controls.companyId.setValue(preferred);\n        await this.load(preferred);\n      }\n    } catch {\n      this.feedback.set({ text: 'Não foi possível carregar as unidades disponíveis.', tone: 'error' });\n    }\n  }\n\n  selectCompany(event: Event): void {\n    const companyId = (event.target as HTMLSelectElement).value;\n    if (!this.companies().some((company) => company.id === companyId)) return;\n    this.selectedCompanyId.set(companyId);\n    void this.load(companyId);\n  }\n\n  canEdit(member: TeamMember): boolean {
     return (
       member.user_id !== this.auth.user()?.id &&
       this.assignableRoles().includes(member.role)
@@ -150,7 +150,7 @@ export class TeamPage {
     if (this.form.invalid || !this.assignableRoles().includes(role)) return;
     await this.change(async (company) => {
       await this.team.invite(company, fullName, email, role);
-      if (company === this.auth.activeCompanyId()) this.form.reset();
+      if (company === this.selectedCompanyId()) this.form.patchValue({ fullName: '', email: '', role: 'employee' });
     }, 'Convite gerado. Copie o link na lista de convites.');
   }
 
@@ -201,11 +201,11 @@ export class TeamPage {
     this.feedback.set(null);
     try {
       await action(company);
-      if (this.auth.activeCompanyId() !== company) return;
+      if (this.selectedCompanyId() !== company) return;
       this.feedback.set({ text: success, tone: 'success' });
       await this.load(company);
     } catch (error) {
-      if (this.auth.activeCompanyId() === company) {
+      if (this.selectedCompanyId() === company) {
         const message = error as { code?: string; message?: string };
         this.feedback.set({
           text:
