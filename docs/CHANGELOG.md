@@ -104,3 +104,12 @@
 - Adicionada auditoria de OS por período, escopo da listagem e agrupamento por status/responsável, com exportação CSV e impressão para PDF restrita a proprietários e administradores.
 - Ampliado o fluxo de abertura da OS com cadastro rápido de cliente e aparelhos vinculados, conferência física, fotos e laudo final editável.
 - Tornados opcionais telefone, documento e e-mail no cadastro; migration criada para aparelhos, vínculo com OS e laudo final (pendente de aplicação no Supabase).
+
+
+## Ambientes das unidades
+
+- Adicionada a tela de seleção das quatro unidades antes do login.
+- Renomeadas as duas empresas existentes para Connect Paulista e Connect Indaiatuba, preservando os dados e os vínculos.
+- Criadas Connect Centro Monte Mor e Connect Hortolândia como empresas independentes.
+- Login agora exige que a conta possua vínculo com a unidade escolhida; o Supabase Auth continua como provedor, sem exibir sua identificação na tela.
+- Migration aplicada no projeto Connect All System e consulta de verificação confirmou as quatro unidades.
