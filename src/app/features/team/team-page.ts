@@ -127,7 +127,6 @@ export class TeamPage {
   );
   readonly form = inject(FormBuilder).nonNullable.group({
     companyId: ['', Validators.required],
-    companyId: ['', Validators.required],
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     role: ['employee' as TeamRole, Validators.required],
@@ -147,7 +146,7 @@ export class TeamPage {
   }
 
   canManageAnyTeam(): boolean {
-    return this.auth.isPlatformAdmin() || this.auth.canManageTeam();
+    return this.auth.isPlatformAdmin() || this.companies().length > 0;
   }
 
   async loadCompanies(): Promise<void> {
