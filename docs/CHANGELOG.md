@@ -115,3 +115,14 @@
 - Migration aplicada no projeto Connect All System e consulta de verificação confirmou as quatro unidades.
 
 - Bloqueada a criação de novas empresas fora das quatro unidades provisionadas; novos acessos devem ser concedidos por convite da equipe.
+
+
+## Administração central e controle de perfis
+
+- Criada a permissão de administração central vinculada à conta `marcos1998souza@hotmail.com` no banco, sem confiar em metadados editáveis pelo usuário.
+- Adicionada a tela Gestão de lojas para cadastrar e editar unidades.
+- Restrita a criação de lojas e a edição dos dados comerciais à conta central.
+- Restrita a atribuição dos perfis Proprietário e Administrador à conta central.
+- Proprietários e administradores locais podem convidar somente Técnicos e Atendentes da própria loja.
+- Convites para Proprietário também passaram a ser aceitos de forma controlada, sempre conferindo o e-mail da conta autenticada.
+- Migration `202612150004_platform_admin_and_store_management.sql` aplicada e verificada no Supabase.
