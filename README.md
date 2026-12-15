@@ -20,7 +20,10 @@ npm run build
 npm test -- --watch=false
 npm run lint
 npm run format:check
+npm run test:e2e
 ```
+
+Os testes E2E usam Playwright com Chromium em dois perfis: desktop (1440px) e mobile (iPhone 13). Na primeira execução, instale o navegador com `npx playwright install chromium`. Para abrir a interface interativa dos testes, use `npm run test:e2e:ui`. O relatório HTML é salvo em `playwright-report/` e pode ser aberto com `npx playwright show-report`.
 
 O cliente Supabase usa a configuração em `src/environments/environment.ts`. Preencha com a URL e a chave publicável de um projeto. Aplique a migration em `supabase/migrations/202611270001_create_companies_profiles_memberships.sql` e crie vínculos reais antes de acessar o painel.
 
