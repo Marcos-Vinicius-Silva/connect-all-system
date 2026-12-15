@@ -29,3 +29,6 @@ h1 { margin: .5rem 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.05em;
 .message { padding: 1rem; border-radius: var(--radius-sm); margin-top: 1.5rem; }
 .error { color: var(--danger, #b42318); background: var(--surface); border: 1px solid var(--border); }
 @media (max-width: 38rem) { .store-grid { grid-template-columns: 1fr; } .store-card { min-height: 9rem; } }
+
+.sign-out { margin-top: 1rem; padding: .7rem 0; border: 0; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
+.sign-out:hover { color: var(--text); }
