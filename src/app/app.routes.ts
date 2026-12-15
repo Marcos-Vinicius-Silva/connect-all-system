@@ -33,6 +33,10 @@ export const routes: Routes = [
       import('./features/warranties/warranty-public').then((m) => m.WarrantyPublic),
   },
   {
+    path: 'lojas',
+    loadComponent: () => import('./features/auth/store-selection').then((m) => m.StoreSelectionPage),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login').then((m) => m.Login),
@@ -42,6 +46,7 @@ export const routes: Routes = [
     canActivate: [sessionGuard],
     loadComponent: () => import('./features/company/company-create').then((m) => m.CompanyCreate),
   },
+  { path: '', pathMatch: 'full', redirectTo: 'lojas' },
   {
     path: '',
     canActivate: [authGuard],
