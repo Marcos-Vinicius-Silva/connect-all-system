@@ -178,8 +178,9 @@ export class TeamPage {
   }
 
   inviteUrl(token: string): string {
-    return new URL(this.location.prepareExternalUrl(`/convite#${token}`), this.document.baseURI)
-      .href;
+    const url = new URL(this.location.prepareExternalUrl('/convite'), this.document.baseURI);
+    url.searchParams.set('invite', token);
+    return url.href;
   }
 
   async copy(token: string): Promise<void> {
