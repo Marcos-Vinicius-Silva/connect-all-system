@@ -113,3 +113,5 @@
 - Criadas Connect Centro Monte Mor e Connect Hortolândia como empresas independentes.
 - Login agora exige que a conta possua vínculo com a unidade escolhida; o Supabase Auth continua como provedor, sem exibir sua identificação na tela.
 - Migration aplicada no projeto Connect All System e consulta de verificação confirmou as quatro unidades.
+
+- Bloqueada a criação de novas empresas fora das quatro unidades provisionadas; novos acessos devem ser concedidos por convite da equipe.
