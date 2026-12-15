@@ -3,7 +3,6 @@ import {
   authGuard,
   guestGuard,
   orderCompanyGuard,
-  sessionGuard,
   teamGuard,
 } from './core/guards/auth.guard';
 
@@ -41,11 +40,7 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login').then((m) => m.Login),
   },
-  {
-    path: 'criar-empresa',
-    canActivate: [sessionGuard],
-    loadComponent: () => import('./features/company/company-create').then((m) => m.CompanyCreate),
-  },
+  { path: 'criar-empresa', redirectTo: 'lojas' },
   { path: '', pathMatch: 'full', redirectTo: 'lojas' },
   {
     path: '',
