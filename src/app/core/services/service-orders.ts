@@ -39,6 +39,14 @@ export interface ServiceOrderHistoryEntry {
   observations: string | null;
 }
 
+export interface ServiceOrderActivityEntry {
+  id: string;
+  actor_name: string;
+  action: string;
+  details: Record<string, unknown>;
+  occurred_at: string;
+}
+
 export interface OrderAssignee {
   user_id: string;
   display_name: string;
@@ -53,6 +61,7 @@ export interface OrderAssignment {
 export interface ServiceOrderDetails {
   order: ServiceOrder;
   history: ServiceOrderHistoryEntry[];
+  activity: ServiceOrderActivityEntry[];
 }
 
 export const intakeItems = [
@@ -236,7 +245,16 @@ export class ServiceOrders {
       throw new Error('Não foi possível carregar o histórico da ordem de serviço.');
     }
 
-    return { order, history: (data ?? []) as ServiceOrderHistoryEntry[] };
+    const { data: activity, error: activityError } = await client.rpc('read_service_order_activity', {
+      target_company: companyId,
+      target_order: order.id,
+    });
+    if (activityError) throw new Error('Não foi possível carregar o histórico de atividades.');
+    return {
+      order,
+      history: (data ?? []) as ServiceOrderHistoryEntry[],
+      activity: (activity ?? []) as ServiceOrderActivityEntry[],
+    };
   }
 
   async changeStatus(
