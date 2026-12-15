@@ -32,6 +32,7 @@ export class Auth {
   readonly memberships = signal<CompanyMembership[]>([]);
   readonly activeCompanyId = signal<string | null>(null);
   readonly initialized = signal(false);
+  readonly isPlatformAdmin = signal(false);
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly activeMembership = computed(
     () =>
@@ -136,6 +137,7 @@ export class Auth {
     this.user.set(null);
     this.memberships.set([]);
     this.activeCompanyId.set(null);
+    this.isPlatformAdmin.set(false);
     localStorage.removeItem(this.activeCompanyKey);
   }
 
@@ -169,6 +171,9 @@ export class Auth {
     });
 
     this.memberships.set(memberships);
+    const { data: platformAdmin, error: platformAdminError } = await client.rpc('is_platform_admin');
+    if (this.user()?.id !== userId) return;
+    this.isPlatformAdmin.set(!platformAdminError && platformAdmin === true);
 
     const storedCompanyId = localStorage.getItem(this.activeCompanyKey);
     const selected = memberships.find((membership) => membership.companyId === storedCompanyId);
