@@ -61,7 +61,7 @@ export class Auth {
     return this.initialization;
   }
 
-  async signIn(email: string, password: string, companyId: string): Promise<void> {
+  async signIn(email: string, password: string, companyId?: string): Promise<void> {
     const client = this.supabase.client;
     if (!client) {
       throw new Error('Configure a URL e a chave publicável do Supabase.');
@@ -75,13 +75,15 @@ export class Auth {
     this.session.set(data.session);
     this.user.set(data.user);
     await this.loadMemberships();
-    const selectedMembership = this.memberships().find((membership) => membership.companyId === companyId);
-    if (!selectedMembership) {
-      await client.auth.signOut();
-      this.clearSession();
-      throw new Error('Esta conta não está vinculada à loja selecionada. Escolha a loja correta ou solicite acesso ao administrador.');
+    if (companyId) {
+      const selectedMembership = this.memberships().find((membership) => membership.companyId === companyId);
+      if (!selectedMembership) {
+        await client.auth.signOut();
+        this.clearSession();
+        throw new Error('Esta conta não está vinculada à loja selecionada. Escolha a loja correta ou solicite acesso ao administrador.');
+      }
+      this.selectCompany(companyId);
     }
-    this.selectCompany(companyId);
   }
 
   async signOut(): Promise<void> {
