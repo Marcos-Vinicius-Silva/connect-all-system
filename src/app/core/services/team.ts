@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { CompanyRole } from './auth';
 import { Supabase } from './supabase';
 
-export type TeamRole = Exclude<CompanyRole, 'owner'>;
+export type TeamRole = CompanyRole;
 
 export interface TeamMember {
   user_id: string;
