@@ -22,6 +22,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run desktop and mobile E2E tests
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_STORE_ID: ${{ secrets.E2E_STORE_ID }}
+          E2E_STORE_NAME: ${{ vars.E2E_STORE_NAME }}
         run: npm run test:e2e
       - name: Upload Playwright report
         if: always()
