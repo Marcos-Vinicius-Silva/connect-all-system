@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## Segurança do dispositivo na abertura da OS
+
+- Adicionada etapa opcional para senha ou desenho de desbloqueio ao abrir uma OS.
+- Credenciais isoladas no Supabase Vault, com consulta por perfil e exclusão automática ao encerrar ou excluir a OS.
+- Incluída migration e cenários Playwright para a etapa de senha e para o desenho.
+
 ## Fundação
 
 - Criação da aplicação Connect All System com Angular e SCSS.

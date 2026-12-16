@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 
 const companyId = '22222222-2222-4222-8222-222222222222';
 const userId = '33333333-3333-4333-8333-333333333333';
+const clientId = '55555555-5555-4555-8555-555555555555';
+const deviceId = '66666666-6666-4666-8666-666666666666';
+let createdOrderPayload: Record<string, unknown> | null = null;
 
 const orders = Array.from({ length: 53 }, (_, index) => ({
   id: `44444444-4444-4444-8444-${String(index + 1).padStart(12, '0')}`,
@@ -36,6 +39,7 @@ const orders = Array.from({ length: 53 }, (_, index) => ({
 
 test.describe('Lista de ordens responsiva', () => {
   test.beforeEach(async ({ page }) => {
+    createdOrderPayload = null;
     const session = {
       access_token: 'e2e-access-token',
       token_type: 'bearer',
@@ -78,6 +82,9 @@ test.describe('Lista de ordens responsiva', () => {
         await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/change_service_order_status')) {
         await route.fulfill({ json: null, headers });
+      } else if (url.includes('/rpc/create_service_order_with_details')) {
+        createdOrderPayload = request.postDataJSON() as Record<string, unknown>;
+        await route.fulfill({ json: '77777777-7777-4777-8777-777777777777', headers });
       } else if (url.includes('/company_memberships')) {
         await route.fulfill({
           json: [
@@ -90,13 +97,69 @@ test.describe('Lista de ordens responsiva', () => {
           headers,
         });
       } else if (url.includes('/rest/v1/clients')) {
-        await route.fulfill({ json: [], headers });
+        await route.fulfill({ json: [{ id: clientId, name: 'Cliente de Teste', phone: null, document: null }], headers });
+      } else if (url.includes('/rest/v1/client_devices')) {
+        await route.fulfill({ json: [{ id: deviceId, company_id: companyId, client_id: clientId, model: 'Aparelho de teste', created_at: new Date().toISOString() }], headers });
       } else if (url.includes('/rest/v1/service_orders')) {
         await route.fulfill({ json: orders, headers });
       } else {
         await route.fulfill({ status: 404, headers });
       }
     });
+  });
+
+  test('coleta senha opcional antes do diagnóstico e envia pela função segura', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    await page.getByRole('button', { name: /Cliente de Teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByRole('button', { name: /Aparelho de teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await expect(page.getByRole('heading', { name: 'Segurança do dispositivo' })).toBeVisible();
+    await page.getByLabel('Senha numérica ou alfanumérica (opcional)').fill('senha-teste-123');
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByLabel('Defeito relatado').fill('Tela quebrada');
+    const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
+    await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
+    await createRequest;
+    expect(createdOrderPayload).toMatchObject({ target_unlock_type: 'password', target_unlock_secret: 'senha-teste-123' });
+    await expect(page.getByRole('status').getByText('Ordem de serviço criada com sucesso.')).toBeVisible();
+  });
+
+  test('desenha o padrão e envia os pontos à função segura', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    await page.getByRole('button', { name: /Cliente de Teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByRole('button', { name: /Aparelho de teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByRole('button', { name: 'Desenho' }).click();
+    const cells = page.locator('.pattern-grid button');
+    for (const index of [0, 1, 4, 7]) await cells.nth(index).click();
+    await expect(page.locator('.pattern-grid button.selected')).toHaveCount(4);
+    await expect(page.getByText('4 pontos selecionados')).toBeVisible();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByLabel('Defeito relatado').fill('Tela quebrada');
+    const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
+    await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
+    await createRequest;
+    expect(createdOrderPayload).toMatchObject({ target_unlock_type: 'pattern', target_unlock_secret: '1-2-5-8' });
+  });
+
+  test('permite continuar sem informar credencial do aparelho', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    await page.getByRole('button', { name: /Cliente de Teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByRole('button', { name: /Aparelho de teste/ }).click();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await expect(page.getByRole('button', { name: /Continuar/ })).toBeEnabled();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByLabel('Defeito relatado').fill('Tela quebrada');
+    const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
+    await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
+    await createRequest;
+    expect(createdOrderPayload).toMatchObject({ target_unlock_type: null, target_unlock_secret: null });
   });
 
   test('apresenta cartões e paginação sem rolagem horizontal', async ({ page }, testInfo) => {
@@ -150,7 +213,7 @@ test.describe('Lista de ordens responsiva', () => {
 
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.getByText('Troca de frontal')).toBeVisible();
-    await expect(page.getByText('Cliente de Teste')).toBeVisible();
+    await expect(page.locator('.order-item a.order-customer', { hasText: 'Cliente de Teste' })).toBeVisible();
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({

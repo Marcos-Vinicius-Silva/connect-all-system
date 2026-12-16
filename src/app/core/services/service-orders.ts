@@ -79,6 +79,13 @@ export interface OrderIntake {
   accessories: string;
   checks: IntakeChecks;
   finalReport: string;
+  unlockType: 'password' | 'pattern' | null;
+  unlockSecret: string | null;
+}
+
+export interface OrderUnlockCredential {
+  credential_type: 'password' | 'pattern';
+  credential_secret: string;
 }
 
 interface ServiceOrderPhotoRow {
@@ -98,6 +105,7 @@ interface ServiceOrderRow extends OrderAssignment {
   received_accessories?: string | null;
   intake_checks?: IntakeChecks;
   created_at: string;
+  created_by?: string;
   service_order_photos?: ServiceOrderPhotoRow[];
   clients:
     | { id: string; name: string; phone: string | null }
@@ -117,6 +125,7 @@ export interface ServiceOrder extends OrderAssignment {
   received_accessories?: string | null;
   intake_checks?: IntakeChecks;
   created_at: string;
+  created_by?: string;
   photo_urls: {
     antes: string | null;
     depois: string | null;
@@ -341,7 +350,7 @@ export class ServiceOrders {
       .select(
         orderId
           ? '*, clients(id, name, phone), service_order_photos(photo_type, storage_path)'
-          : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
+          : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, created_by, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
       )
       .eq('company_id', companyId)
       .order('created_at', { ascending: false });
@@ -407,6 +416,8 @@ export class ServiceOrders {
       target_received_accessories: intake?.accessories.trim() ?? null,
       target_intake_checks: intake?.checks ?? {},
       target_final_report: intake?.finalReport.trim() ?? null,
+      target_unlock_type: intake?.unlockType ?? null,
+      target_unlock_secret: intake?.unlockSecret ?? null,
     });
 
     if (error) {
@@ -418,6 +429,18 @@ export class ServiceOrders {
     }
 
     return data as string;
+  }
+
+  async getOrderUnlockCredential(companyId: string, orderId: string): Promise<OrderUnlockCredential | null> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('get_service_order_unlock_credential', {
+      target_company_id: companyId,
+      target_order_id: orderId,
+    });
+    if (error) throw new Error(error.message || 'Não foi possível consultar a senha do aparelho.');
+    const credential = (data as OrderUnlockCredential[] | null)?.[0];
+    return credential ?? null;
   }
 
   async uploadPhotos(

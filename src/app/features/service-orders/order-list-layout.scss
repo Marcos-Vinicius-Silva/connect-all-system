@@ -1,3 +1,26 @@
+.device-security-step .step-intro { text-align: center; }
+.device-security-step .security-card { display: grid; gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.security-type-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); text-transform: capitalize; }
+.security-type-row > strong { color: var(--muted); }
+.security-type-tabs { display: flex; gap: .25rem; padding: .25rem; border-radius: var(--radius-md); background: var(--app-glow); }
+.security-type-tabs button { min-height: 2.75rem; padding: .5rem .8rem; border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; }
+.security-type-tabs button.active { color: var(--accent); background: var(--surface); box-shadow: 0 1px 4px #0002; }
+.device-security-step label { color: var(--muted); font-size: .85rem; font-weight: 700; text-transform: uppercase; }
+.unlock-input-row { display: flex; align-items: center; gap: .4rem; padding: .4rem .65rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--app-glow); }
+.unlock-input-row input { flex: 1; min-width: 0; min-height: 3rem; border: 0; outline: 0; background: transparent; }
+.pattern-instruction { margin: 0; color: var(--muted); text-align: center; }
+.pattern-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 8vw, 2.25rem); width: min(100%, 20rem); aspect-ratio: 1; justify-self: center; padding: 1rem; touch-action: none; }
+.pattern-grid button { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 50%; background: transparent; touch-action: none; }
+.pattern-grid button span { width: 1rem; height: 1rem; border: 2px solid var(--muted); border-radius: 50%; background: var(--surface); }
+.pattern-grid button.selected span { width: 1.5rem; height: 1.5rem; border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 .25rem color-mix(in srgb, var(--accent) 18%, transparent); }
+.pattern-actions { display: flex; justify-content: space-between; gap: .75rem; color: var(--muted); }
+.pattern-actions button { border: 0; color: var(--accent); background: transparent; }
+.security-privacy { margin: 0; color: var(--muted); font-size: .85rem; }
+.security-privacy i { color: var(--accent); }
+.unlock-credential-card { display: grid; justify-items: start; gap: .5rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--app-glow); }
+.unlock-credential-card h2, .unlock-credential-card p { margin: 0; }
+.unlock-credential-card code { overflow-wrap: anywhere; padding: .5rem .75rem; border-radius: var(--radius-sm); color: var(--text); background: var(--surface); font-size: 1rem; }
+
 .orders-page.orders-page .orders-list > .list-heading {
   height: 0;
   overflow: hidden;

@@ -3,7 +3,7 @@
 O briefing fornecido na abertura do projeto é a fonte de verdade. Esta página registra as regras transversais e remete ao roadmap para a sequência de entregas.
 
 - Cada empresa mantém registros próprios. Usuários acessam seus dados por vínculo e permissão, com validação também no banco.
-- Clientes podem ter vários aparelhos. O nome é obrigatório; telefone, documento e e-mail podem ser completados depois. Evite duplicidades de aparelho por cliente e a coleta de credenciais de desbloqueio.
+- Clientes podem ter vários aparelhos. O nome é obrigatório; telefone, documento e e-mail podem ser completados depois. Evite duplicidades de aparelho por cliente. A senha ou o desenho de desbloqueio podem ser informados opcionalmente na abertura da OS, armazenados criptografados no Supabase Vault e consultados apenas pelo proprietário/administrador ou pelo técnico que criou ou recebeu a OS. Não inclua a credencial em observações, laudos ou logs. Apague-a automaticamente quando a OS for entregue, cancelada ou excluída.
 - A OS tem numeração única por empresa. Mudanças válidas de status registram responsável, data, status anterior, novo status e observações.
 - Orçamentos vinculam-se à OS. Aprovação gera uma versão preservada. Alterações posteriores exigem revisão rastreável.
 - Acompanhamento público usa token seguro e apresenta apenas os campos autorizados. A comunicação inicial usa links wa.me.

@@ -96,6 +96,22 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             }
           </dl>
           <p class="muted">Aberta em {{ formatDate(detail.order.created_at) }}</p>
+          @if (canViewUnlockCredential()) {
+            <section class="unlock-credential-card" aria-labelledby="unlock-credential-title">
+              <h2 id="unlock-credential-title">Segurança do dispositivo</h2>
+              @if (unlockCredential(); as credential) {
+                <p><strong>{{ credential.credential_type === 'pattern' ? 'Desenho de desbloqueio' : 'Senha do aparelho' }}</strong></p>
+                <code>{{ credential.credential_secret }}</code>
+                <button type="button" class="detail-action" (click)="unlockCredential.set(null)">Ocultar credencial</button>
+              } @else if (unlockNotFound()) {
+                <p>Esta OS não possui uma credencial de desbloqueio.</p>
+              } @else {
+                <p>A senha só será exibida após você solicitar.</p>
+                <button type="button" class="detail-action" [disabled]="unlockLoading() || orderClosed()" (click)="revealUnlockCredential()">{{ unlockLoading() ? 'Consultando…' : 'Consultar credencial' }}</button>
+              }
+              @if (unlockError()) { <p role="alert">{{ unlockError() }}</p> }
+            </section>
+          }
         </header>
         <nav class="detail-actions section-nav" aria-label="Seções da OS">
           @for (item of sections; track item) {
@@ -503,6 +519,10 @@ export class ServiceOrderDetail {
   };
   readonly companyName = computed(() => this.auth.activeMembership()?.companyName ?? '');
   readonly details = signal<ServiceOrderDetails | null>(null);
+  readonly unlockCredential = signal<{ credential_type: 'password' | 'pattern'; credential_secret: string } | null>(null);
+  readonly unlockLoading = signal(false);
+  readonly unlockError = signal('');
+  readonly unlockNotFound = signal(false);
   private readonly labelUrl = computed(() => {
     const order = this.details()?.order;
     const company = this.auth.activeCompanyId();
@@ -529,6 +549,11 @@ export class ServiceOrderDetail {
     return status === 'entregue' || status === 'cancelada';
   });
   private readonly role = computed(() => this.auth.activeMembership()?.role);
+  readonly canViewUnlockCredential = computed(() => {
+    const order = this.details()?.order;
+    const role = this.role();
+    return !!order && (role === 'owner' || role === 'admin' || (role === 'manager' && (order.created_by === this.auth.user()?.id || order.assigned_to === this.auth.user()?.id)));
+  });
   readonly canManage = computed(() => this.role() === 'owner' || this.role() === 'admin');
   readonly canEditFinalReport = computed(
     () => this.role() === 'owner' || this.role() === 'admin' || this.role() === 'manager',
@@ -690,6 +715,9 @@ export class ServiceOrderDetail {
       const order = this.orderId();
       this.loadVersion++;
       this.details.set(null);
+      this.unlockCredential.set(null);
+      this.unlockNotFound.set(false);
+      this.unlockError.set('');
       this.section.set('resumo');
       this.feedback.set(null);
       this.form.reset();
@@ -724,6 +752,8 @@ export class ServiceOrderDetail {
     try {
       await this.orders.changeStatus(company, order, status, observations);
       if (version === this.loadVersion) {
+        this.unlockCredential.set(null);
+        this.unlockNotFound.set(false);
         this.form.reset();
         this.feedback.set({ text: 'Status atualizado.', tone: 'success' });
       }
@@ -735,6 +765,24 @@ export class ServiceOrderDetail {
         await this.load(company, order.id);
       }
       this.saving.set(false);
+    }
+  }
+
+  async revealUnlockCredential(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const order = this.details()?.order;
+    if (!company || !order || !this.canViewUnlockCredential() || this.orderClosed() || this.unlockLoading()) return;
+    this.unlockLoading.set(true);
+    this.unlockError.set('');
+    this.unlockNotFound.set(false);
+    try {
+      const credential = await this.orders.getOrderUnlockCredential(company, order.id);
+      this.unlockCredential.set(credential);
+      this.unlockNotFound.set(!credential);
+    } catch (error) {
+      this.unlockError.set(error instanceof Error ? error.message : 'Não foi possível consultar a credencial.');
+    } finally {
+      this.unlockLoading.set(false);
     }
   }
 
@@ -834,6 +882,9 @@ export class ServiceOrderDetail {
       ]);
       if (version !== this.loadVersion) return;
       this.details.set(details);
+      this.unlockCredential.set(null);
+      this.unlockNotFound.set(false);
+      this.unlockError.set('');
       this.assignees.set(assignees);
       this.assignmentForm.reset({
         assignee: details?.order.assigned_to ?? '',

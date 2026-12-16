@@ -101,6 +101,7 @@ import {
         class="form-dialog"
         aria-labelledby="order-dialog-title"
         (cancel)="saving() && $event.preventDefault()"
+        (close)="resetOrderDialog()"
       >
         <form class="order-form card" [formGroup]="form" (ngSubmit)="submit()">
           <div class="form-heading">
@@ -120,6 +121,28 @@ import {
           </div>
 
           @if (!orderDetailsStep()) {
+            @if (orderSecurityStep()) {
+              <section class="device-security-step" aria-labelledby="device-security-title">
+                <div class="step-intro"><h3 id="device-security-title">Segurança do dispositivo</h3><p>Informe a senha para que o técnico possa testar todas as funções. Caso não tenha, deixe em branco.</p></div>
+                <article class="security-card">
+                  <div class="security-type-row"><strong><i class="bi bi-lock" aria-hidden="true"></i> Tipo de bloqueio</strong><div class="security-type-tabs" role="group" aria-label="Tipo de bloqueio">
+                    <button type="button" [class.active]="form.controls.unlockType.value === 'password'" [attr.aria-pressed]="form.controls.unlockType.value === 'password'" (click)="setUnlockType('password')">Senha</button>
+                    <button type="button" [class.active]="form.controls.unlockType.value === 'pattern'" [attr.aria-pressed]="form.controls.unlockType.value === 'pattern'" (click)="setUnlockType('pattern')">Desenho</button>
+                  </div></div>
+                  @if (form.controls.unlockType.value === 'password') {
+                    <label for="unlock-secret">Senha numérica ou alfanumérica <small>(opcional)</small></label>
+                    <div class="unlock-input-row"><input id="unlock-secret" [type]="showUnlockSecret() ? 'text' : 'password'" formControlName="unlockSecret" maxlength="128" autocomplete="off" placeholder="Digite a senha do aparelho"/><button type="button" class="icon-button" (click)="toggleUnlockSecret()" [attr.aria-label]="showUnlockSecret() ? 'Ocultar senha' : 'Mostrar senha'"><i class="bi" [class.bi-eye]="!showUnlockSecret()" [class.bi-eye-slash]="showUnlockSecret()" aria-hidden="true"></i></button></div>
+                  } @else {
+                    <p class="pattern-instruction">Desenhe um padrão conectando pelo menos 4 pontos.</p>
+                    <div class="pattern-grid" role="group" aria-label="Desenhe o padrão de desbloqueio" (pointerdown)="beginPattern($event)" (pointermove)="movePattern($event)" (pointerup)="endPattern()" (pointercancel)="endPattern()">
+                      @for (cell of patternCells; track cell) { <button type="button" [attr.data-pattern-index]="cell" [class.selected]="patternPoints().includes(cell)" [attr.aria-label]="'Ponto ' + cell" [attr.aria-pressed]="patternPoints().includes(cell)" (click)="addPatternPoint(cell)"><span></span></button> }
+                    </div>
+                    <div class="pattern-actions"><small>{{ patternPoints().length ? patternPoints().length + ' pontos selecionados' : 'Senha não será armazenada se ficar em branco' }}</small><button type="button" (click)="clearPattern()">Limpar desenho</button></div>
+                  }
+                  <p class="security-privacy"><i class="bi bi-shield-lock" aria-hidden="true"></i> A credencial é criptografada e só pode ser consultada por pessoas autorizadas. Ela será apagada quando a OS for entregue, cancelada ou excluída.</p>
+                </article>
+              </section>
+            } @else {
             <section class="client-step" aria-labelledby="client-step-title">
               @if (clientStepMode() === 'select') {
                 <div class="step-intro">
@@ -204,13 +227,14 @@ import {
               }
               @if (clientStepError()) { <p class="client-step-error" role="alert">{{ clientStepError() }}</p> }
             </section>
+            }
           } @else {
             <section class="order-details-step" aria-labelledby="order-details-title">
               <div class="step-intro"><h3 id="order-details-title">Diagnóstico &amp; Estado Físico</h3><p>Relate o problema, checklist físico e fotos do aparelho.</p></div>
               <div class="selected-client-banner">
                 <span class="client-avatar" aria-hidden="true">{{ clientInitials(selectedClientName()) }}</span>
                 <span><small>Cliente selecionado</small><strong>{{ selectedClientName() }}</strong></span>
-                <button type="button" (click)="orderDetailsStep.set(false); clientStepMode.set('devices')">Trocar</button>
+                <button type="button" (click)="orderDetailsStep.set(false); orderSecurityStep.set(false); clientStepMode.set('devices')">Trocar</button>
               </div>
               <article class="diagnostic-card"><label for="problem">Defeito relatado <em>*</em></label><small class="required-tag">Obrigatório</small><textarea id="problem" rows="4" formControlName="problemDescription" placeholder="Ex.: Cliente relata que o aparelho não carrega e esquenta muito..."></textarea></article>
               <div class="intake-data" formGroupName="intake">
@@ -243,7 +267,10 @@ import {
 
           <footer class="order-dialog-footer">
             @if (!orderDetailsStep()) {
-              @if (clientStepMode() === 'select') {
+              @if (orderSecurityStep()) {
+                <button class="secondary back-button" type="button" (click)="orderSecurityStep.set(false)"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
+                <button class="primary continue-button" type="button" [disabled]="!canContinueSecurity()" (click)="orderDetailsStep.set(true)">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+              } @else if (clientStepMode() === 'select') {
                 <button class="primary continue-button" type="button" [disabled]="!form.controls.clientId.value || deviceLoading()" (click)="continueClientStep()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               } @else if (clientStepMode() === 'new-client') {
                 <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
@@ -253,7 +280,7 @@ import {
                 <button class="primary continue-button" type="button" [disabled]="deviceLoading() || clientSaving() || (!selectedDeviceId() && (!showNewDevice() || newDeviceModel().trim().length < 2))" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               }
             } @else {
-              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false)">
+              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false); orderSecurityStep.set(true)">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
               </button>
               <button class="primary" type="submit" [disabled]="form.invalid || saving() || loading()">
@@ -1282,6 +1309,11 @@ export class ServiceOrdersPage {
 
   readonly clientSearch = signal('');
   readonly orderDetailsStep = signal(false);
+  readonly orderSecurityStep = signal(false);
+  readonly showUnlockSecret = signal(false);
+  readonly patternPoints = signal<number[]>([]);
+  readonly patternCells = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  private drawingPattern = false;
   readonly clientStepMode = signal<'select' | 'new-client' | 'devices'>('select');
   readonly clientDevices = signal<ClientDevice[]>([]);
   readonly selectedDeviceId = signal<string | null>(null);
@@ -1331,6 +1363,8 @@ export class ServiceOrdersPage {
     email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(254)] }),
   });
   readonly form = new FormGroup({
+    unlockType: new FormControl<'password' | 'pattern'>('password', { nonNullable: true }),
+    unlockSecret: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(128)] }),
     intake: new FormGroup({
       deviceId: new FormControl('', { nonNullable: true }),
       deviceModel: new FormControl('', {
@@ -1411,9 +1445,57 @@ export class ServiceOrdersPage {
   openOrderDialog(): void {
     this.message.set('');
     this.orderDetailsStep.set(false);
+    this.orderSecurityStep.set(false);
     this.clientStepMode.set('select');
     const dialog = this.orderDialog().nativeElement;
     if (!dialog.open) dialog.showModal();
+  }
+
+  setUnlockType(type: 'password' | 'pattern'): void {
+    this.form.controls.unlockType.setValue(type);
+    this.form.controls.unlockSecret.setValue('');
+    this.patternPoints.set([]);
+    this.showUnlockSecret.set(false);
+  }
+
+  toggleUnlockSecret(): void { this.showUnlockSecret.update((visible) => !visible); }
+
+  canContinueSecurity(): boolean {
+    return this.form.controls.unlockType.value !== 'pattern' || !this.patternPoints().length || this.patternPoints().length >= 4;
+  }
+
+  addPatternPoint(point: number): void {
+    this.patternPoints.update((points) => points.includes(point) ? points : [...points, point]);
+    this.updatePatternSecret();
+  }
+
+  beginPattern(event: PointerEvent): void {
+    const point = Number((event.target as HTMLElement).closest<HTMLElement>('[data-pattern-index]')?.dataset['patternIndex']);
+    if (!point) return;
+    this.drawingPattern = true;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const selected = this.patternPoints().length >= 4 ? [] : this.patternPoints();
+    this.patternPoints.set(selected.includes(point) ? selected : [...selected, point]);
+    this.updatePatternSecret();
+  }
+
+  movePattern(event: PointerEvent): void {
+    if (!this.drawingPattern) return;
+    const point = Number(this.document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-pattern-index]')?.dataset['patternIndex']);
+    if (point) this.addPatternPoint(point);
+  }
+
+  endPattern(): void { this.drawingPattern = false; }
+
+  clearPattern(): void { this.patternPoints.set([]); this.form.controls.unlockSecret.setValue(''); }
+
+  private updatePatternSecret(): void { this.form.controls.unlockSecret.setValue(this.patternPoints().join('-')); }
+
+  resetOrderDialog(): void {
+    this.orderSecurityStep.set(false);
+    this.orderDetailsStep.set(false);
+    this.setUnlockType('password');
+    this.form.controls.unlockSecret.setValue('');
   }
 
   selectClient(client: Client): void {
@@ -1440,7 +1522,8 @@ export class ServiceOrdersPage {
       if (!device) return;
       this.form.controls.intake.controls.deviceId.setValue(device.id);
       this.form.controls.intake.controls.deviceModel.setValue(device.model);
-      this.orderDetailsStep.set(true);
+      this.orderDetailsStep.set(false);
+      this.orderSecurityStep.set(true);
       return;
     }
 
@@ -1465,7 +1548,8 @@ export class ServiceOrdersPage {
       this.selectedDeviceId.set(deviceId);
       this.form.controls.intake.controls.deviceId.setValue(deviceId);
       this.form.controls.intake.controls.deviceModel.setValue(model);
-      this.orderDetailsStep.set(true);
+      this.orderDetailsStep.set(false);
+      this.orderSecurityStep.set(true);
     } catch (error) {
       this.clientStepError.set(
         error instanceof Error ? error.message : 'Não foi possível cadastrar o aparelho.',
@@ -1960,6 +2044,8 @@ export class ServiceOrdersPage {
           accessories: intake.accessories,
           checks,
           finalReport: intake.finalReport,
+          unlockType: this.form.controls.unlockSecret.value ? this.form.controls.unlockType.value : null,
+          unlockSecret: this.form.controls.unlockSecret.value || null,
         },
       );
       try {
@@ -1972,6 +2058,7 @@ export class ServiceOrdersPage {
       if (this.auth.activeCompanyId() !== companyId) return;
       this.form.reset({ clientId: '', problemDescription: '', internalNotes: '' });
       this.orderDetailsStep.set(false);
+      this.resetOrderDialog();
       this.clientSearch.set('');
       this.beforePhoto.set(null);
       this.afterPhoto.set(null);

@@ -1,5 +1,9 @@
 # Progresso
 
+## Segurança do dispositivo na abertura da OS
+
+O fluxo de nova OS agora inclui uma etapa opcional de senha numérica/alfanumérica ou desenho de desbloqueio entre a seleção do aparelho e o diagnóstico. A credencial segue para uma função transacional e fica criptografada no Supabase Vault, separada dos dados normais da OS. Proprietários e administradores podem consultá-la; técnicos apenas quando criaram ou receberam a OS. O banco apaga o segredo quando a OS é entregue, cancelada ou excluída. A migration `202612160001_add_service_order_unlock_credentials.sql` foi aplicada no Supabase; RLS, privilégios e exclusão automática foram conferidos. Os cenários Playwright desktop/mobile passaram (12/12), os testes unitários passaram (13/13), e build e lint concluíram.
+
 ## Etapa 1
 
 Implementados o scaffold Angular, a arquitetura inicial, o layout responsivo, os temas, a tela de login, o dashboard com estados de dados indisponíveis, a configuração do Supabase e os testes de navegação.
