@@ -140,3 +140,7 @@ O menu de mudança de status agora se posiciona dentro da área livre da tela e 
 ## Consistência da unidade ativa
 
 Corrigida a inicialização concorrente dos vínculos da conta: o evento inicial do Supabase não dispara uma segunda carga durante a leitura aguardada pela inicialização. Leituras concorrentes posteriores são descartadas se obsoletas. O seletor “Unidade ativa” acompanha o vínculo efetivo via formulário reativo, e alterações entre abas sincronizam a unidade quando o vínculo está disponível. Playwright desktop confirma a correspondência entre seletor e cabeçalho ao trocar de Connect Hortolândia para Connect Indaiatuba e ao sincronizar a volta por armazenamento.
+
+## Cores de status nos cartões de OS
+
+Os cartões da lista agora destacam o status atual com uma borda lateral de 5 px e o mesmo tom no botão de alteração. Cada situação tem uma cor própria, incluindo aberta, diagnóstico, aguardando aprovação, em serviço, concluída, paga, entregue e cancelada. O cenário Playwright de cancelamento confirma os atributos e a espessura da borda.

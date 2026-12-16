@@ -282,7 +282,8 @@
 .order-items .order-item {
   gap: 0.7rem;
   padding: 1rem 0.9rem;
-  border-inline-start: 4px solid var(--accent);
+  border-inline-start: 5px solid var(--order-status-color, var(--accent));
+  border-left: 5px solid var(--order-status-color, var(--accent));
 }
 
 .order-card-meta {
@@ -399,6 +400,57 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.order-item {
+  --order-status-color: var(--accent);
+  border-left: 5px solid var(--order-status-color);
+}
+
+.order-item[data-status='aberta'],
+.status-action[data-status='aberta'] {
+  --order-status-color: #64748b;
+}
+
+.order-item[data-status='em_diagnostico'],
+.status-action[data-status='em_diagnostico'] {
+  --order-status-color: #2563eb;
+}
+
+.order-item[data-status='aguardando_aprovacao'],
+.status-action[data-status='aguardando_aprovacao'] {
+  --order-status-color: #d97706;
+}
+
+.order-item[data-status='em_reparo'],
+.status-action[data-status='em_reparo'] {
+  --order-status-color: #7c3aed;
+}
+
+.order-item[data-status='pronta'],
+.status-action[data-status='pronta'] {
+  --order-status-color: #059669;
+}
+
+.order-item[data-status='pago'],
+.status-action[data-status='pago'] {
+  --order-status-color: #0f766e;
+}
+
+.order-item[data-status='entregue'],
+.status-action[data-status='entregue'] {
+  --order-status-color: #15803d;
+}
+
+.order-item[data-status='cancelada'],
+.status-action[data-status='cancelada'] {
+  --order-status-color: #dc2626;
+}
+
+.status-action[data-status] {
+  border: 2px solid color-mix(in srgb, var(--order-status-color) 38%, var(--border));
+  color: var(--order-status-color);
+  background: color-mix(in srgb, var(--order-status-color) 11%, var(--surface));
 }
 
 .status-action-label {

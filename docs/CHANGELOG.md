@@ -169,3 +169,8 @@
 - Eliminada a corrida de carregamento que podia deixar a sessão sem unidade ativa durante a inicialização.
 - Seletor de unidade sincronizado com a associação ativa e com atualizações feitas em outras abas.
 - Teste Playwright cobre as duas unidades simuladas, a troca e a sincronização entre abas.
+
+## Cartões de OS
+
+- Adicionadas cores por status ao botão de mudança e à borda lateral espessa de cada cartão.
+- O teste Playwright do fluxo de alteração verifica a cor aplicada ao status e os 5 px da borda.

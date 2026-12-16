@@ -628,6 +628,7 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                 <article
                   class="order-item"
                   [class.status-menu-open]="statusMenuOrderId() === order.id"
+                  [attr.data-status]="order.status"
                 >
                   <div class="order-card-meta">
                     <a class="order-number" [routerLink]="['./', order.id]" [state]="navigationState()"
@@ -694,6 +695,7 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
         <button
           type="button"
           class="status-action"
+          [attr.data-status]="order.status"
           [disabled]="!canChangeOrderStatus(order) || statusSavingId() === order.id"
           [attr.aria-expanded]="statusMenuOrderId() === order.id"
           [attr.aria-label]="'Alterar status da OS ' + formatNumber(order.number)"

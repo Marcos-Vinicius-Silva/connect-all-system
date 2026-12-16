@@ -357,5 +357,11 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(orderCard.getByRole('button', { name: /Alterar status da OS/ })).toContainText(
       'Cancelada',
     );
+    await expect(orderCard).toHaveAttribute('data-status', 'cancelada');
+    await expect(orderCard.getByRole('button', { name: /Alterar status da OS/ })).toHaveAttribute(
+      'data-status',
+      'cancelada',
+    );
+    await expect(orderCard).toHaveCSS('border-left-width', '5px');
   });
 });
