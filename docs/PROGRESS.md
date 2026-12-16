@@ -1,5 +1,13 @@
 # Progresso
 
+## Prévia do WhatsApp e status no detalhe (local)
+
+Adicionada imagem PNG do ícone em 512×512 e metadados Open Graph com o endereço `connect-all-system.vercel.app`, para o WhatsApp montar a prévia do link. O seletor de status no detalhe usa o mesmo botão colorido e o mesmo menu de seis estados da listagem. O menu e os diálogos fecham ao clicar fora. Versão local 1.0.8. Build, lint e 13 testes unitários passaram; Playwright confirmou os novos fluxos em desktop e mobile (7 passaram, 1 ignorado por o modal ocupar a tela inteira no mobile). Não publicado.
+
+## Status fixos da OS (implementação local)
+
+Implementados os seis títulos fixos e seus filtros, cores, indicadores e apresentação pública. Qualquer status pode ser selecionado a qualquer momento, inclusive após Entregue ou Cancelada, sem apagar registros financeiros ou histórico. Pago exige total definido, saldo zerado e ausência de orçamento pendente; essa regra é validada na interface e no RPC. Migrations aplicadas ao Supabase Connect All System em 16/12/2026 (versões remotas `20261216234920` e `20261216234949`). Build, lint, 13 testes unitários e Playwright desktop/mobile passaram; 10 cenários autenticados foram ignorados por não haver credenciais E2E configuradas.
+
 ## Edição de clientes pelo proprietário
 
 O proprietário da loja pode editar qualquer cliente da empresa na lista, durante a abertura da OS e nos detalhes da OS. Os demais usuários seguem limitados aos clientes que cadastraram. A autorização é validada pelo RPC no Supabase e pela interface. O conteúdo da etapa de edição ganhou sua própria rolagem para não ficar coberto pelo rodapé. Migration `202612160006_allow_owner_client_updates.sql` aplicada no projeto Supabase Connect All System em 16/12/2026 e registrada remotamente como `20261216221138` (`allow_owner_client_updates`). Foi conferido que o RPC está disponível a usuários autenticados e negado a `anon`.

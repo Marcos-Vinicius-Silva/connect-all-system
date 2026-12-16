@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Directive, Injectable, TemplateRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Directive, ElementRef, Injectable, TemplateRef, inject, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class AlertQueue {
@@ -12,8 +12,33 @@ export class AlertQueue {
   }
 }
 
-@Directive({ selector: 'dialog[appDialogAlerts]', providers: [AlertQueue] })
-export class DialogAlerts {}
+@Directive({
+  selector: 'dialog[appDialogAlerts]',
+  providers: [AlertQueue],
+})
+export class DialogAlerts {
+  private readonly dialog = inject<ElementRef<HTMLDialogElement>>(ElementRef).nativeElement;
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    const handler = (event: MouseEvent) => this.closeOnBackdrop(event);
+    this.dialog.ownerDocument.addEventListener('click', handler, true);
+    this.destroyRef.onDestroy(() => this.dialog.ownerDocument.removeEventListener('click', handler, true));
+  }
+
+  closeOnBackdrop(event: MouseEvent): void {
+    if (!this.dialog.open) return;
+    const bounds = this.dialog.getBoundingClientRect();
+    const clickedOutside =
+      event.clientX < bounds.left ||
+      event.clientX > bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY > bounds.bottom;
+    if (!clickedOutside) return;
+
+    this.dialog.close();
+  }
+}
 
 @Component({
   selector: 'app-alert-stack',

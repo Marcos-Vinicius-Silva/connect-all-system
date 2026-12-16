@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Acesso público e responsividade', () => {
+  test('publica os metadados do ícone para prévias de links', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Connect All System');
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://connect-all-system.vercel.app/app-icon-social.png?v=1');
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary');
+  });
+
   test('exibe a seleção de unidade sem quebrar a aplicação', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));

@@ -17,17 +17,15 @@ A matriz de permissões, as transições válidas e os critérios de desconto se
 
 ## Transições da ordem de serviço
 
-As mudanças de status dependem do perfil na loja. Aguardando aprovação é um status operacional da equipe. A mudança grava o responsável, a data, os dois status e a observação na mesma transação. O cancelamento exige motivo. Entregue e Cancelada encerram o fluxo.
+Os status operacionais fixos são **Em Análise**, **Aguardando Peça**, **Em Serviço**, **Concluído**, **Pago** e **Interrompido**, nesta ordem. A qualquer momento, qualquer um dos seis pode ser escolhido, inclusive quando a OS estiver Entregue ou Cancelada. Reabrir não remove pagamentos, estornos, entrega, cancelamento ou eventos do histórico. Selecionar o status atual não cria um evento novo.
 
-| Status atual          | Próximos status                            |
-| --------------------- | ------------------------------------------ |
-| Aberta                | Em diagnóstico, Cancelada                  |
-| Em diagnóstico        | Aguardando aprovação, Em reparo, Cancelada |
-| Aguardando aprovação  | Em diagnóstico, Em reparo, Cancelada       |
-| Em serviço            | Concluído, Cancelada                       |
-| Concluído             | Em serviço, Pago, Entregue, Cancelada      |
-| Pago                  | Entregue, Cancelada                        |
-| Entregue ou Cancelada | Nenhum                                     |
+Aberta, Em diagnóstico e Aguardando aprovação são exibidos como **Em Análise**. Em reparo é exibido como **Em Serviço** e Pronta como **Concluído**. Entregue e Cancelada permanecem ações de encerramento separadas do seletor operacional; cancelamento exige motivo. O histórico preserva os valores gravados anteriormente.
+
+**Pago** só pode ser definido com total informado, saldo exatamente zero e sem orçamento pendente. O sistema valida essa regra também no banco. Estornos e alteração do total seguem as regras financeiras existentes; marcar Pago não desfaz pagamentos nem significa que o aparelho foi entregue.
+
+As permissões de perfil permanecem aplicáveis: proprietário e administrador podem definir os seis status; gerente pode definir todos exceto Pago; atendente pode definir Pago quando elegível e registrar entrega conforme as validações vigentes. Cancelar continua restrito a proprietário e administrador. A entrega continua sujeita às validações vigentes de retirada e estoque. Cada mudança registra responsável, data, status anterior, novo status e observações na mesma transação.
+
+Os seis títulos devem ser usados de modo consistente na lista, filtros, cartões, detalhe, histórico, indicadores, relatórios e acompanhamento público. As migrations correspondentes devem ser aplicadas ao banco antes de disponibilizar a funcionalidade em ambiente publicado.
 
 “Em serviço” e “Concluído” são os rótulos de “Em reparo” e “Pronta” já existentes. “Pago” só pode ser definido por proprietário, administrador ou atendente quando o total conhecido estiver totalmente recebido. A OS paga continua aguardando a retirada; estorno ou aumento do total reabre o status como Concluído.
 

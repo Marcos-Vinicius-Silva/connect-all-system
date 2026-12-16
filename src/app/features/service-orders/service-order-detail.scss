@@ -99,6 +99,131 @@ time,
   text-decoration: none;
 }
 
+.detail-status-picker {
+  position: relative;
+  display: inline-flex;
+  z-index: 1;
+}
+
+.detail-status-picker.status-menu-open {
+  z-index: 20;
+}
+
+.detail-status-picker .status-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.55rem;
+  max-width: 100%;
+  padding: 0.35rem 0.65rem;
+  border: 2px solid color-mix(in srgb, var(--order-status-color, var(--accent)) 38%, var(--border));
+  border-radius: 999px;
+  color: var(--order-status-color, var(--accent));
+  background: color-mix(in srgb, var(--order-status-color, var(--accent)) 11%, var(--surface));
+  font-size: 0.82rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.detail-status-picker .status-action[data-status='aberta'],
+.detail-status-picker .status-action[data-status='em_diagnostico'] {
+  --order-status-color: #2563eb;
+}
+
+.detail-status-picker .status-action[data-status='aguardando_peca'],
+.detail-status-picker .status-action[data-status='aguardando_aprovacao'] {
+  --order-status-color: #d97706;
+}
+
+.detail-status-picker .status-action[data-status='em_reparo'] { --order-status-color: #7c3aed; }
+.detail-status-picker .status-action[data-status='pronta'] { --order-status-color: #059669; }
+.detail-status-picker .status-action[data-status='pago'] { --order-status-color: #0f766e; }
+.detail-status-picker .status-action[data-status='interrompido'] { --order-status-color: #64748b; }
+.detail-status-picker .status-action[data-status='entregue'] { --order-status-color: #15803d; }
+.detail-status-picker .status-action[data-status='cancelada'] { --order-status-color: #dc2626; }
+
+.detail-status-picker .status-action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-status-menu {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  gap: 0.2rem;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(17rem, calc(100vw - 2rem));
+  max-height: min(24rem, 60vh);
+  padding: 0.35rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(15 23 42 / 18%);
+}
+
+.detail-status-menu .status-menu-option,
+.detail-status-menu .status-menu-action {
+  width: 100%;
+  text-align: left;
+}
+
+.detail-status-menu .status-menu-option {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 1.2rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.85rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 0.75rem;
+  color: var(--text);
+  background: transparent;
+  font-weight: 650;
+}
+
+.detail-status-menu .status-menu-option:hover:not(:disabled) { background: var(--control-track); }
+.detail-status-menu .status-menu-option.status-menu-current { color: var(--accent); background: var(--accent-soft); }
+.detail-status-menu .status-menu-option > i:first-child { color: var(--muted); }
+.detail-status-menu .status-menu-option.status-menu-current > i:first-child { color: var(--accent); }
+.detail-status-menu .status-menu-option > i:last-child { justify-self: end; }
+.detail-status-menu .status-menu-option:disabled { opacity: 1; }
+
+.detail-status-menu .status-menu-action {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.85rem;
+  margin-top: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--danger-text, #b91c1c);
+  background: transparent;
+  font-weight: 700;
+}
+
+.detail-status-menu .status-cancel-form {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem 0.4rem 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.detail-status-menu .status-cancel-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface);
+}
+
 .service-order-receipt,
 .service-order-label {
   display: none;

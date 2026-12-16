@@ -103,6 +103,8 @@ test.describe('Lista de ordens responsiva', () => {
         await route.fulfill({ json: [{ user_id: userId, display_name: 'Responsável Teste', role: 'owner' }], headers });
       } else if (url.includes('/rpc/read_order_payments')) {
         await route.fulfill({ json: paymentSnapshot, headers });
+      } else if (url.includes('/rpc/read_order_quotes')) {
+        await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/read_service_order_activity')) {
         await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/list_order_acceptances')) {
@@ -225,6 +227,25 @@ test.describe('Lista de ordens responsiva', () => {
     expect(cardLayout.copyBottom).toBeLessThanOrEqual(cardLayout.cardBottom);
   });
 
+  test('fecha o seletor de status ao clicar fora dele', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.locator('.order-item').first().getByRole('button', { name: /Alterar status da OS/ }).click();
+    const menu = page.locator('.status-menu');
+    await expect(menu).toBeVisible();
+    await page.mouse.click(8, 8);
+    await expect(menu).toHaveCount(0);
+  });
+
+  test('fecha o modal de nova OS ao clicar fora dele no desktop', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.includes('mobile'), 'No mobile, o modal ocupa a tela toda.');
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    const dialog = page.locator('dialog[open]').first();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(8, 8);
+    await expect(dialog).toBeHidden();
+  });
+
   test('edita os dados de um cliente cadastrado pelo usuário', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/clientes');
@@ -289,6 +310,25 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.detail-section').filter({ has: page.getByRole('heading', { name: 'Cliente' }) })).toContainText('Cliente nos detalhes');
   });
 
+  test('permite alterar o status diretamente no detalhe da OS', async ({ page }) => {
+    await page.goto(`/ordens/${orders[0].id}`);
+    const statusButton = page.getByRole('button', { name: 'Alterar status da OS' });
+    await expect(statusButton).toContainText('Cancelada');
+    await statusButton.click();
+    const statusMenu = page.getByRole('menu', { name: 'Status da ordem de serviço' });
+    await expect(statusMenu.getByRole('menuitemradio')).toHaveCount(6);
+    await page.mouse.click(8, 8);
+    await expect(statusMenu).toHaveCount(0);
+    await statusButton.click();
+    const statusRequest = page.waitForRequest((request) => request.url().includes('/rpc/change_service_order_status'));
+    await statusMenu.getByRole('menuitemradio', { name: 'Interrompido' }).click();
+    const request = await statusRequest;
+    expect(request.postDataJSON()).toMatchObject({
+      expected_status: 'cancelada',
+      target_status: 'interrompido',
+    });
+  });
+
   test('mantém o scroll da OS dentro do modal e bloqueia a página ao fundo', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/ordens');
@@ -309,7 +349,7 @@ test.describe('Lista de ordens responsiva', () => {
     await page.goto('/ordens');
 
     await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.6');
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.8');
     await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
     await expect(page.locator('.order-item')).toHaveCount(50);
     await expect(page.getByText('Motorola G60')).toBeVisible();
@@ -415,8 +455,8 @@ test.describe('Lista de ordens responsiva', () => {
     await page.evaluate(() => localStorage.setItem('connect-all-app-version', '1.0.0'));
     await page.reload();
 
-    await expect(page).toHaveURL(/app-version=1\.0\.6/);
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.6');
+    await expect(page).toHaveURL(/app-version=1\.0\.7/);
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.8');
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({
@@ -427,9 +467,14 @@ test.describe('Lista de ordens responsiva', () => {
     await orderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
 
     const menu = page.getByRole('menu', { name: 'Status da OS 00197' });
-    await expect(menu.getByRole('menuitemradio', { name: 'Em serviço' })).toBeDisabled();
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(6);
+    await expect(menu.getByRole('menuitemradio', { name: 'Em Análise' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Aguardando Peça' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Em Serviço' })).toBeDisabled();
     await expect(menu.getByRole('menuitemradio', { name: 'Concluído' })).toBeVisible();
-    await expect(menu.getByRole('menuitemradio', { name: 'Cancelada' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeDisabled();
+    await expect(menu.getByRole('menuitemradio', { name: 'Interrompido' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Cancelar OS' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Entregue' })).toHaveCount(0);
     const menuBounds = await menu.evaluate((element) => {
       const menu = element.getBoundingClientRect();
@@ -452,7 +497,7 @@ test.describe('Lista de ordens responsiva', () => {
     expect(menuBounds.right).toBeLessThanOrEqual(menuBounds.viewportWidth);
     await page.screenshot({ path: testInfo.outputPath('status-menu.png') });
 
-    await menu.getByRole('menuitemradio', { name: 'Cancelada' }).click();
+    await menu.getByRole('menuitem', { name: 'Cancelar OS' }).click();
     await expect(menu.getByLabel('Motivo do cancelamento')).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Confirmar cancelamento' })).toBeDisabled();
     await menu.getByLabel('Motivo do cancelamento').fill('Peça indisponível');
@@ -475,5 +520,17 @@ test.describe('Lista de ordens responsiva', () => {
       'cancelada',
     );
     await expect(orderCard).toHaveCSS('border-left-width', '5px');
+  });
+
+  test('reabre uma OS cancelada por qualquer status fixo', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: /Lixeira/ }).click();
+    const orderCard = page.locator('.order-item').filter({ hasText: '#00200' });
+    await orderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
+    const menu = page.getByRole('menu', { name: 'Status da OS 00200' });
+    const statusRequest = page.waitForRequest((request) => request.url().includes('/rpc/change_service_order_status'));
+    await menu.getByRole('menuitemradio', { name: 'Aguardando Peça' }).click();
+    const request = await statusRequest;
+    expect(request.postDataJSON()).toMatchObject({ expected_status: 'cancelada', target_status: 'aguardando_peca' });
   });
 });

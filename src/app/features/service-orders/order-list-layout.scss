@@ -408,15 +408,14 @@
 }
 
 .order-item[data-status='aberta'],
-.status-action[data-status='aberta'] {
-  --order-status-color: #64748b;
-}
-
+.status-action[data-status='aberta'],
 .order-item[data-status='em_diagnostico'],
 .status-action[data-status='em_diagnostico'] {
   --order-status-color: #2563eb;
 }
 
+.order-item[data-status='aguardando_peca'],
+.status-action[data-status='aguardando_peca'],
 .order-item[data-status='aguardando_aprovacao'],
 .status-action[data-status='aguardando_aprovacao'] {
   --order-status-color: #d97706;
@@ -435,6 +434,11 @@
 .order-item[data-status='pago'],
 .status-action[data-status='pago'] {
   --order-status-color: #0f766e;
+}
+
+.order-item[data-status='interrompido'],
+.status-action[data-status='interrompido'] {
+  --order-status-color: #64748b;
 }
 
 .order-item[data-status='entregue'],
@@ -528,6 +532,27 @@
 
 .status-menu-option:disabled {
   opacity: 1;
+}
+
+.status-menu-action {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.85rem;
+  margin-top: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--danger-text, #b91c1c);
+  background: transparent;
+  text-align: left;
+  font-weight: 700;
+}
+
+.status-menu-action:hover {
+  background: var(--danger-bg, #fee2e2);
 }
 
 .status-cancel-form {

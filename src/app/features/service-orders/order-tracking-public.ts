@@ -20,7 +20,7 @@ import { AlertBanner } from '../../shared/alert-banner';
         } @else if (result(); as order) {
           <p>{{ order.company_name }} · OS {{ order.order_number.toString().padStart(5, '0') }}</p>
           <h2>Etapa atual</h2>
-          <p>{{ order.status === 'pronta' ? 'Pronta para retirada' : labels[order.status] }}</p>
+          <p>{{ labels[order.status] }}</p>
           @if (
             order.status !== 'entregue' &&
             order.status !== 'cancelada' &&

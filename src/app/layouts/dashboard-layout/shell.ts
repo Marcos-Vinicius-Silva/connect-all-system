@@ -187,4 +187,5 @@ export class Shell {
     await this.auth.signOut();
     await this.router.navigate(['/login']);
   }
+
 }

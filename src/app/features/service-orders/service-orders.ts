@@ -33,13 +33,16 @@ import {
   ServiceOrder,
   ServiceOrders,
   ServiceOrderStatus,
+  ServiceOrderWorkflowStatus,
   IntakeCheck,
   IntakeChecks,
   intakeItems,
   serviceOrderTransitions,
   serviceOrderStatusLabels,
+  serviceOrderWorkflowStatuses,
 } from '../../core/services/service-orders';
 import { availableUnits, Stock, StockPart } from '../../core/services/stock';
+import { OrderQuotes } from '../../core/services/order-quotes';
 
 @Component({
   imports: [
@@ -344,7 +347,7 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
         <app-alert-stack />
       </dialog>
 
-      <dialog #auditDialog class="audit-dialog" aria-labelledby="audit-title">
+    <dialog appDialogAlerts #auditDialog class="audit-dialog" aria-labelledby="audit-title">
         <div class="audit-content">
           <header class="audit-heading">
             <div class="audit-title">
@@ -721,15 +724,15 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
             [style.max-height.px]="statusMenuPosition()?.maxHeight"
             (keydown.escape)="closeStatusMenu()"
           >
-            @for (status of availableStatusOptions(order); track status) {
+            @for (status of availableStatusOptions(); track status) {
               <button
                 type="button"
                 role="menuitemradio"
                 class="status-menu-option"
                 [class.status-menu-current]="status === order.status"
                 [attr.aria-checked]="status === order.status"
-                [disabled]="status === order.status || statusSavingId() === order.id || (status === 'pago' && !paidStatusEligible())"
-                [attr.title]="status === 'pago' && !paidStatusEligible() ? 'O saldo precisa estar zerado para marcar a OS como paga.' : null"
+                [disabled]="status === order.status || statusSavingId() === order.id || !allowedOrderTransitions(order).includes(status) || (status === 'pago' && !paidStatusEligible())"
+                [attr.title]="status === 'pago' && !paidStatusEligible() ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.' : !allowedOrderTransitions(order).includes(status) ? 'Seu perfil não pode alterar para este status.' : null"
                 (click)="selectOrderStatus(order, status)"
               >
                 <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
@@ -737,6 +740,12 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                 @if (status === order.status) {
                   <i class="bi bi-check2" aria-hidden="true"></i>
                 }
+              </button>
+            }
+            @if (canCancelOrderStatus(order) && !cancelingOrderId()) {
+              <button type="button" class="status-menu-action" role="menuitem" (click)="beginOrderCancellation(order)">
+                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                <span>Cancelar OS</span>
               </button>
             }
             @if (cancelingOrderId() === order.id) {
@@ -768,6 +777,7 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
     </ng-template>
 
     <dialog
+      appDialogAlerts
       #quickDialog
       class="form-dialog"
       aria-labelledby="quick-title"
@@ -875,13 +885,17 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
       }
     </article>
   `,
-  host: { '(window:afterprint)': 'resetPrintState()' },
+  host: {
+    '(window:afterprint)': 'resetPrintState()',
+    '(document:pointerdown)': 'closeStatusMenuOnOutside($event)',
+  },
   styleUrl: './service-orders.scss',
 })
 export class ServiceOrdersPage {
   readonly auth = inject(Auth);
   private readonly clientsService = inject(Clients);
   private readonly ordersService = inject(ServiceOrders);
+  private readonly orderQuotes = inject(OrderQuotes);
   private readonly stockService = inject(Stock);
   private readonly route = inject(ActivatedRoute);
   private loadVersion = 0;
@@ -1013,21 +1027,25 @@ export class ServiceOrdersPage {
   }
 
   canChangeOrderStatus(order: ServiceOrder): boolean {
-    return this.allowedOrderTransitions(order).length > 0;
+    return this.allowedOrderTransitions(order).length > 0 || this.canCancelOrderStatus(order);
   }
 
-  availableStatusOptions(order: ServiceOrder): ServiceOrderStatus[] {
-    return [order.status, ...this.allowedOrderTransitions(order)];
+  availableStatusOptions(): ServiceOrderWorkflowStatus[] {
+    return [...serviceOrderWorkflowStatuses];
   }
 
-  private allowedOrderTransitions(order: ServiceOrder): ServiceOrderStatus[] {
+  allowedOrderTransitions(order: ServiceOrder): ServiceOrderWorkflowStatus[] {
     const transitions = serviceOrderTransitions[order.status];
     const role = this.auth.activeMembership()?.role;
     if (role === 'owner' || role === 'admin') return [...transitions];
-    if (role === 'employee') return transitions.filter((status) => status === 'entregue' || status === 'pago');
-    if (role === 'manager')
-      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada' && status !== 'pago');
+    if (role === 'employee') return transitions.filter((status) => status === 'pago');
+    if (role === 'manager') return transitions.filter((status) => status !== 'pago');
     return [];
+  }
+
+  canCancelOrderStatus(order: ServiceOrder): boolean {
+    const role = this.auth.activeMembership()?.role;
+    return (role === 'owner' || role === 'admin') && order.status !== 'entregue' && order.status !== 'cancelada';
   }
 
   statusIcon(status: ServiceOrderStatus): string {
@@ -1035,9 +1053,11 @@ export class ServiceOrdersPage {
       aberta: 'bi-folder2-open',
       em_diagnostico: 'bi-exclamation-circle',
       aguardando_aprovacao: 'bi-box-seam',
+      aguardando_peca: 'bi-box-seam',
       em_reparo: 'bi-wrench',
       pronta: 'bi-check-circle',
       pago: 'bi-currency-dollar',
+      interrompido: 'bi-pause-circle',
       entregue: 'bi-check2-circle',
       cancelada: 'bi-x-circle',
     };
@@ -1062,9 +1082,14 @@ export class ServiceOrdersPage {
     const company = this.auth.activeCompanyId();
     if (company && (role === 'owner' || role === 'admin' || role === 'employee')) {
       try {
-        const balance = await this.ordersService.paymentBalance(company, order.id);
+        const [balance, quotes] = await Promise.all([
+          this.ordersService.paymentBalance(company, order.id),
+          this.orderQuotes.list(company, order.id),
+        ]);
         if (this.statusMenuOrderId() !== order.id) return;
-        this.paidStatusEligible.set(balance.total !== null && balance.received === balance.total);
+        this.paidStatusEligible.set(
+          balance.total !== null && balance.received === balance.total && !quotes.some((quote) => quote.state === 'pending'),
+        );
       } catch {
         if (this.statusMenuOrderId() === order.id)
           this.statusError.set('Não foi possível verificar o saldo para liberar o status Pago.');
@@ -1072,25 +1097,24 @@ export class ServiceOrdersPage {
     }
   }
 
-  selectOrderStatus(order: ServiceOrder, status: ServiceOrderStatus): void {
-    if (status === 'pago' && !this.paidStatusEligible()) return;
+  selectOrderStatus(order: ServiceOrder, status: ServiceOrderWorkflowStatus): void {
+    if (status === order.status || (status === 'pago' && !this.paidStatusEligible())) return;
     if (!this.allowedOrderTransitions(order).includes(status)) return;
-    if (status === 'cancelada') {
-      this.cancelingOrderId.set(order.id);
-      this.cancelReason.set('');
-      this.statusError.set('');
-      const trigger = this.document.querySelector<HTMLElement>(
-        `[data-status-order="${order.id}"]`,
-      );
-      if (trigger) this.positionStatusMenu(order, trigger, true);
-      return;
-    }
     void this.saveOrderStatus(order, status, '');
+  }
+
+  beginOrderCancellation(order: ServiceOrder): void {
+    if (!this.canCancelOrderStatus(order) || this.statusSavingId()) return;
+    this.cancelingOrderId.set(order.id);
+    this.cancelReason.set('');
+    this.statusError.set('');
+    const trigger = this.document.querySelector<HTMLElement>(`[data-status-order="${order.id}"]`);
+    if (trigger) this.positionStatusMenu(order, trigger, true);
   }
 
   confirmOrderCancellation(order: ServiceOrder): void {
     const reason = this.cancelReason().trim();
-    if (!reason || !this.allowedOrderTransitions(order).includes('cancelada')) return;
+    if (!reason || !this.canCancelOrderStatus(order)) return;
     void this.saveOrderStatus(order, 'cancelada', reason);
   }
 
@@ -1126,6 +1150,13 @@ export class ServiceOrdersPage {
     this.statusError.set('');
   }
 
+  closeStatusMenuOnOutside(event: PointerEvent): void {
+    if (!this.statusMenuOrderId()) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.status-menu-wrap')) return;
+    this.closeStatusMenu();
+  }
+
   private positionStatusMenu(order: ServiceOrder, trigger: HTMLElement, expanded = false): void {
     const viewportWidth = this.document.defaultView?.innerWidth ?? 360;
     const viewportHeight = this.document.defaultView?.innerHeight ?? 640;
@@ -1134,7 +1165,8 @@ export class ServiceOrdersPage {
     const left = Math.max(8, Math.min(viewportWidth - width - 8, bounds.right - width));
     const desiredHeight = Math.min(
       viewportHeight * 0.6,
-      this.availableStatusOptions(order).length * 46 + (expanded ? 154 : 16),
+      this.availableStatusOptions().length * 46 +
+        (expanded ? 154 : this.canCancelOrderStatus(order) ? 64 : 16),
     );
     const sidebar = this.document.querySelector<HTMLElement>('.sidebar')?.getBoundingClientRect();
     const menuRight = left + width;
@@ -1285,7 +1317,7 @@ export class ServiceOrdersPage {
   }));
   readonly statusFilter = signal<ServiceOrderStatus | ''>('');
   readonly loadError = signal('');
-  readonly statusOptions = Object.keys(serviceOrderStatusLabels) as ServiceOrderStatus[];
+  readonly statusOptions: ServiceOrderStatus[] = [...serviceOrderWorkflowStatuses];
 
   readonly queueOptions = [
     { value: 'all', label: 'Todas' },
@@ -1301,9 +1333,10 @@ export class ServiceOrdersPage {
     ['all', 'active', 'trash'].includes(option.value),
   );
   readonly queueFilter = signal<(typeof this.queueOptions)[number]['value']>('all');
-  readonly queueStatuses = computed(() => {
+  readonly queueStatuses = computed<ServiceOrderStatus[]>(() => {
     const queue = this.queueFilter();
-    return this.statusOptions.filter((status) => this.matchesQueueStatus(queue, status));
+    const statuses: ServiceOrderStatus[] = [...this.statusOptions, 'entregue', 'cancelada'];
+    return statuses.filter((status) => this.matchesQueueStatus(queue, status));
   });
 
   readonly queueCounts = computed(() => {

@@ -1,5 +1,19 @@
 # Histórico de alterações
 
+## Prévia do WhatsApp e controles de status
+
+- Adicionadas metatags Open Graph com imagem PNG do ícone para prévias de links compartilhados.
+- O seletor de status no detalhe da OS agora usa o mesmo botão e menu colorido da listagem.
+- Menus de status e diálogos fecham ao clicar fora; versão local atualizada para 1.0.8.
+- Adicionados testes Playwright para prévia de links, fechamento ao clicar fora e troca de status no detalhe. Não publicado.
+
+## Status fixos da OS (local)
+
+- Padronizados os seis títulos Em Análise, Aguardando Peça, Em Serviço, Concluído, Pago e Interrompido na lista, filtros, cartões, detalhe, indicadores e acompanhamento público.
+- Todas as seis opções podem ser selecionadas a qualquer momento, inclusive para reabrir uma OS Entregue ou Cancelada, preservando os eventos anteriores.
+- Pago exige total definido, saldo zerado e nenhum orçamento pendente; a regra também é validada no banco.
+- Adicionadas migrations locais e versão 1.0.7 para renovar o cache ao testar. Não foi publicado nem aplicado ao Supabase remoto.
+
 ## Edição de clientes pelo proprietário
 
 - Proprietários podem editar todos os clientes da própria loja na lista e nos fluxos de OS.

@@ -20,16 +20,18 @@ import {
   ServiceOrders,
   intakeItems,
   serviceOrderStatusLabels,
-  serviceOrderTransitions,
   type OrderAssignee,
   type OrderIntakeMember,
   type ServiceOrder,
   type ServiceOrderDetails,
   type ServiceOrderStatus,
+  type ServiceOrderWorkflowStatus,
+  serviceOrderWorkflowStatuses,
 } from '../../core/services/service-orders';
 import { formatCompletionDate } from '../../core/utils/order-completion';
 import { whatsappUrl } from '../../core/utils/whatsapp';
 import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
+import { DialogAlerts } from '../../shared/alert-stack';
 import { OrderAcceptancesPanel } from '../acceptances/order-acceptances-panel';
 import { OrderPaymentsPanel } from '../payments/order-payments-panel';
 import { OrderQuotePanel } from '../quotes/order-quote-panel';
@@ -41,6 +43,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
 @Component({
   imports: [
     AlertBanner,
+    DialogAlerts,
     ReactiveFormsModule,
     RouterLink,
     OrderWarranty,
@@ -51,7 +54,10 @@ import { OrderTrackingPanel } from './order-tracking-panel';
     OrderAcceptancesPanel,
     WarrantyReturnsPanel,
   ],
-  host: { '(window:afterprint)': 'resetPrintMode()' },
+  host: {
+    '(window:afterprint)': 'resetPrintMode()',
+    '(document:pointerdown)': 'closeStatusMenuOnOutside($event)',
+  },
   styleUrl: './service-order-detail.scss',
   template: `
     <div class="detail-screen">
@@ -82,7 +88,59 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             </div>
             <div>
               <dt>Status</dt>
-              <dd>{{ statusLabels[detail.order.status] }}</dd>
+              <dd>
+                <div class="detail-status-picker" [class.status-menu-open]="statusMenuOpen()">
+                  <button
+                    type="button"
+                    class="status-action"
+                    [attr.data-status]="detail.order.status"
+                    [disabled]="!canAccessStatusControl() || saving()"
+                    [attr.aria-expanded]="statusMenuOpen()"
+                    aria-haspopup="menu"
+                    aria-label="Alterar status da OS"
+                    (click)="toggleStatusMenu()"
+                  >
+                    <i [class]="'bi ' + statusIcon(detail.order.status)" aria-hidden="true"></i>
+                    <span class="status-action-label">{{ statusLabels[detail.order.status] }}</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                  @if (statusMenuOpen()) {
+                    <div class="status-menu detail-status-menu" role="menu" aria-label="Status da ordem de serviço">
+                      @if (cancelMode()) {
+                        <div class="status-cancel-form">
+                          <label for="status-notes">Motivo do cancelamento</label>
+                          <textarea id="status-notes" [value]="form.controls.observations.value" rows="3" maxlength="2000" (input)="form.controls.observations.setValue(searchInput($event))"></textarea>
+                          <button type="button" class="status-cancel-confirm" [disabled]="!form.controls.observations.value.trim() || saving()" (click)="confirmCancellation()">
+                            {{ saving() ? 'Salvando…' : 'Confirmar cancelamento' }}
+                          </button>
+                        </div>
+                      } @else {
+                        @for (status of workflowStatuses; track status) {
+                          <button
+                            type="button"
+                            role="menuitemradio"
+                            class="status-menu-option"
+                            [class.status-menu-current]="status === detail.order.status"
+                            [attr.aria-checked]="status === detail.order.status"
+                            [disabled]="status === detail.order.status || saving() || !canSelectWorkflowStatus(status)"
+                            [attr.title]="status === 'pago' && !canSelectWorkflowStatus(status) ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.' : !canSelectWorkflowStatus(status) ? 'Seu perfil não pode alterar para este status.' : null"
+                            (click)="selectDetailStatus(status)"
+                          >
+                            <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
+                            <span>{{ statusLabels[status] }}</span>
+                            @if (status === detail.order.status) { <i class="bi bi-check2" aria-hidden="true"></i> }
+                          </button>
+                        }
+                        @if (canCancelOrder()) {
+                          <button type="button" class="status-menu-action" role="menuitem" (click)="startCancellation()">
+                            <i class="bi bi-x-circle" aria-hidden="true"></i><span>Cancelar OS</span>
+                          </button>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              </dd>
             </div>
             <div>
               <dt>Técnico</dt>
@@ -313,28 +371,6 @@ import { OrderTrackingPanel } from './order-tracking-panel';
               </p>
             }
           </section>
-          @if (nextStatuses().length) {
-            <form class="card" [formGroup]="form" (ngSubmit)="submit()">
-              <h2>Alterar status</h2>
-              <label for="next-status">Novo status</label>
-              <select id="next-status" formControlName="status">
-                <option value="" disabled>Selecione um status</option>
-                @for (status of nextStatuses(); track status) {
-                  <option [value]="status">{{ statusLabels[status] }}</option>
-                }
-              </select>
-              <label for="status-notes">Observação (obrigatória ao cancelar)</label>
-              <textarea
-                id="status-notes"
-                formControlName="observations"
-                rows="3"
-                maxlength="2000"
-              ></textarea>
-              <button type="submit" [disabled]="form.invalid || saving()">
-                {{ saving() ? 'Salvando.' : 'Salvar status' }}
-              </button>
-            </form>
-          }
           @if (auth.activeCompanyId(); as company) {
             <app-order-stock
               [company]="company"
@@ -473,7 +509,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
       }
     </div>
     @if (details(); as detail) {
-      <dialog #clientEditDialog class="form-dialog client-edit-dialog" aria-labelledby="client-edit-title" (cancel)="clientEditSaving() && $event.preventDefault()" (close)="resetClientEditForm()">
+      <dialog appDialogAlerts #clientEditDialog class="form-dialog client-edit-dialog" aria-labelledby="client-edit-title" (cancel)="clientEditSaving() && $event.preventDefault()" (close)="resetClientEditForm()">
         @if (detail.order.clients; as customer) {
           <form class="client-edit-form card" [formGroup]="clientEditForm" (ngSubmit)="saveOrderClient(customer)">
             <div class="form-heading">
@@ -612,6 +648,31 @@ export class ServiceOrderDetail {
   );
   readonly canPublishQuote = computed(() => this.canManage() || this.role() === 'manager');
   readonly canViewPayments = computed(() => this.canManage() || this.role() === 'employee');
+  canAccessStatusControl(): boolean {
+    return ['owner', 'admin', 'manager', 'employee'].includes(this.role() ?? '');
+  }
+  canSelectWorkflowStatus(status: string): boolean {
+    if (!this.workflowStatuses.includes(status as ServiceOrderWorkflowStatus)) return false;
+    const role = this.role();
+    if (role === 'owner' || role === 'admin') return status !== 'pago' || this.paymentIsSettled();
+    if (role === 'manager') return status !== 'pago';
+    return role === 'employee' && status === 'pago' && this.paymentIsSettled();
+  }
+  canCancelOrder(): boolean {
+    const status = this.details()?.order.status;
+    return this.canManage() && status !== 'entregue' && status !== 'cancelada';
+  }
+  canDeliverOrder(): boolean {
+    const order = this.details()?.order;
+    return !!order && (this.canManage() || this.role() === 'employee') && (order.status === 'pronta' || order.status === 'pago');
+  }
+  private paymentIsSettled(): boolean {
+    const panel = this.paymentsPanel();
+    const snapshot = panel?.snapshot();
+    const quotes = this.quotePanel();
+    return !!snapshot && snapshot.total !== null && snapshot.received === snapshot.total &&
+      !!quotes && !quotes.loading() && !quotes.failed() && this.latestQuote()?.state !== 'pending';
+  }
   readonly assigneeName = computed(() => {
     const id = this.details()?.order.assigned_to;
     return id
@@ -649,18 +710,9 @@ export class ServiceOrderDetail {
             : 'Não testado',
     }));
   });
-  readonly nextStatuses = computed(() => {
-    const order = this.details()?.order;
-    if (!order) return [];
-    const transitions = serviceOrderTransitions[order.status];
-    const payment = this.paymentsPanel()?.snapshot();
-    const paidEligible = payment?.total != null && payment.received === payment.total;
-    if (this.canManage()) return transitions.filter((status) => status !== 'pago' || paidEligible);
-    if (this.role() === 'employee') return transitions.filter((status) => status === 'entregue' || (status === 'pago' && paidEligible));
-    if (this.role() === 'manager')
-      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada' && status !== 'pago');
-    return [];
-  });
+  readonly workflowStatuses = serviceOrderWorkflowStatuses;
+  readonly cancelMode = signal(false);
+  readonly statusMenuOpen = signal(false);
   readonly sectionLabels = {
     resumo: 'Resumo',
     reparo: 'Reparo',
@@ -713,18 +765,15 @@ export class ServiceOrderDetail {
 
   readonly primaryAction = computed(() => {
     const status = this.details()?.order.status;
-    const allowed = this.nextStatuses();
-    if (status === 'aberta' && allowed.includes('em_diagnostico'))
-      return { label: 'Iniciar diagnóstico', status: 'em_diagnostico' } as const;
-    if ((status === 'pronta' || status === 'pago') && allowed.includes('entregue'))
+    if ((status === 'pronta' || status === 'pago') && this.canDeliverOrder())
       return { label: 'Registrar retirada', status: 'entregue' } as const;
-    if (status === 'em_reparo' && allowed.includes('pronta'))
+    if (status === 'em_reparo')
       return { label: 'Concluir reparo', status: 'pronta' } as const;
-    if (status !== 'em_diagnostico' && status !== 'aguardando_aprovacao') return null;
+    if (status !== 'em_diagnostico' && status !== 'aguardando_aprovacao' && status !== 'aberta') return null;
     const panel = this.quotePanel();
     if (!panel || panel.loading() || panel.failed()) return null;
     const state = this.latestQuote()?.state;
-    if (state === 'approved' && allowed.includes('em_reparo'))
+    if (state === 'approved')
       return { label: 'Iniciar reparo', status: 'em_reparo' } as const;
     if (!state && this.canPublishQuote()) return { label: 'Montar orçamento' } as const;
     return null;
@@ -732,11 +781,58 @@ export class ServiceOrderDetail {
 
   runPrimaryAction(action: { label: string; status?: ServiceOrderStatus }): void {
     if (action.status) {
+      if (action.status === 'entregue') {
+        void this.changeOrderStatus('entregue', '');
+        return;
+      }
       this.form.controls.status.setValue(action.status);
       this.openSection('reparo', 'next-status');
     } else {
       this.openSection('financeiro', 'order-quote-title');
     }
+  }
+
+  toggleStatusMenu(): void {
+    if (!this.canAccessStatusControl() || this.saving()) return;
+    this.statusMenuOpen.update((open) => !open);
+    this.cancelMode.set(false);
+    this.form.controls.observations.reset('');
+  }
+
+  selectDetailStatus(status: ServiceOrderWorkflowStatus): void {
+    const order = this.details()?.order;
+    if (!order || status === order.status || !this.canSelectWorkflowStatus(status) || this.saving()) return;
+    const observations = this.form.controls.observations.value;
+    this.statusMenuOpen.set(false);
+    void this.changeOrderStatus(status, observations);
+  }
+
+  closeStatusMenuOnOutside(event: PointerEvent): void {
+    if (!this.statusMenuOpen()) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.detail-status-picker')) return;
+    this.statusMenuOpen.set(false);
+    this.cancelMode.set(false);
+  }
+
+  statusIcon(status: ServiceOrderStatus): string {
+    const icons: Record<ServiceOrderStatus, string> = {
+      aberta: 'bi-folder2-open',
+      em_diagnostico: 'bi-exclamation-circle',
+      aguardando_aprovacao: 'bi-box-seam',
+      aguardando_peca: 'bi-box-seam',
+      em_reparo: 'bi-wrench',
+      pronta: 'bi-check-circle',
+      pago: 'bi-currency-dollar',
+      interrompido: 'bi-pause-circle',
+      entregue: 'bi-check2-circle',
+      cancelada: 'bi-x-circle',
+    };
+    return icons[status];
+  }
+
+  searchInput(event: Event): string {
+    return (event.target as HTMLTextAreaElement).value;
   }
 
   openSection(section: (typeof this.sections)[number], target = 'detail-' + section): void {
@@ -842,25 +938,41 @@ export class ServiceOrderDetail {
   }
 
   async submit(): Promise<void> {
-    const company = this.auth.activeCompanyId();
     const order = this.details()?.order;
     const { status, observations } = this.form.getRawValue();
     if (
-      !company ||
       !order ||
       order.id !== this.orderId() ||
       this.form.invalid ||
       this.saving() ||
       !status ||
-      !this.nextStatuses().includes(status)
+      !this.canSelectWorkflowStatus(status)
     )
       return;
+    await this.changeOrderStatus(status, observations);
+  }
 
-    if (status === 'cancelada' && !observations.trim()) {
+  startCancellation(): void {
+    if (!this.canCancelOrder() || this.saving()) return;
+    this.cancelMode.set(true);
+    this.form.reset({ status: '', observations: '' });
+  }
+
+  async confirmCancellation(): Promise<void> {
+    const reason = this.form.controls.observations.value.trim();
+    if (!this.canCancelOrder() || !reason) {
       this.feedback.set({ text: 'Informe o motivo do cancelamento.', tone: 'warning' });
       return;
     }
+    await this.changeOrderStatus('cancelada', reason);
+    this.cancelMode.set(false);
+    this.statusMenuOpen.set(false);
+  }
 
+  private async changeOrderStatus(status: ServiceOrderStatus, observations: string): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const order = this.details()?.order;
+    if (!company || !order || order.id !== this.orderId() || this.saving()) return;
     const version = this.loadVersion;
     this.saving.set(true);
     this.feedback.set(null);
@@ -875,10 +987,7 @@ export class ServiceOrderDetail {
     } catch (error) {
       if (version === this.loadVersion) this.report(error, 'Não foi possível atualizar o status.');
     } finally {
-      if (version === this.loadVersion) {
-        this.form.controls.status.reset();
-        await this.load(company, order.id);
-      }
+      if (version === this.loadVersion) await this.load(company, order.id);
       this.saving.set(false);
     }
   }

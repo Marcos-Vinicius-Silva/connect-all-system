@@ -7,6 +7,7 @@ import {
   ServiceOrderStatus,
   ServiceOrders,
   serviceOrderStatusLabels,
+  serviceOrderWorkflowStatuses,
 } from '../../core/services/service-orders';
 
 @Component({
@@ -33,7 +34,7 @@ import {
             <span class="metric-icon">
               <i class="bi" [class]="metric.icon" aria-hidden="true"></i>
             </span>
-            <h2>{{ metric.label }}</h2>
+            <h2>{{ statusLabels[metric.status] }}</h2>
             <p>{{ counts()[metric.status] ?? '—' }}</p>
           </a>
         }
@@ -84,11 +85,12 @@ export class Dashboard {
   readonly loading = signal(false);
   readonly failed = signal(false);
   readonly metrics = [
-    { status: 'aberta', label: 'Ordens abertas', icon: 'bi-clipboard-check' },
-    { status: 'em_diagnostico', label: 'Em diagnóstico', icon: 'bi-search' },
-    { status: 'aguardando_aprovacao', label: 'Aguardando aprovação', icon: 'bi-hourglass-split' },
-    { status: 'em_reparo', label: 'Em serviço', icon: 'bi-tools' },
-    { status: 'pronta', label: 'Prontas para retirada', icon: 'bi-bag-check' },
+    { status: serviceOrderWorkflowStatuses[0], icon: 'bi-search' },
+    { status: serviceOrderWorkflowStatuses[1], icon: 'bi-box-seam' },
+    { status: serviceOrderWorkflowStatuses[2], icon: 'bi-tools' },
+    { status: serviceOrderWorkflowStatuses[3], icon: 'bi-check-circle' },
+    { status: serviceOrderWorkflowStatuses[4], icon: 'bi-currency-dollar' },
+    { status: serviceOrderWorkflowStatuses[5], icon: 'bi-pause-circle' },
   ] as const;
 
   constructor() {

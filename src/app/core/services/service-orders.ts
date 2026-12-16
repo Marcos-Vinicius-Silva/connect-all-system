@@ -6,32 +6,51 @@ export type ServiceOrderStatus =
   | 'aberta'
   | 'em_diagnostico'
   | 'aguardando_aprovacao'
+  | 'aguardando_peca'
   | 'em_reparo'
   | 'pronta'
   | 'pago'
+  | 'interrompido'
   | 'entregue'
   | 'cancelada';
 
+export const serviceOrderWorkflowStatuses = [
+  'em_diagnostico',
+  'aguardando_peca',
+  'em_reparo',
+  'pronta',
+  'pago',
+  'interrompido',
+] as const satisfies readonly ServiceOrderStatus[];
+
+export type ServiceOrderWorkflowStatus = (typeof serviceOrderWorkflowStatuses)[number];
+
 export const serviceOrderStatusLabels: Record<ServiceOrderStatus, string> = {
-  aberta: 'Aberta',
-  em_diagnostico: 'Em diagnóstico',
-  aguardando_aprovacao: 'Aguardando aprovação',
-  em_reparo: 'Em serviço',
+  aberta: 'Em Análise',
+  em_diagnostico: 'Em Análise',
+  aguardando_aprovacao: 'Em Análise',
+  aguardando_peca: 'Aguardando Peça',
+  em_reparo: 'Em Serviço',
   pronta: 'Concluído',
   pago: 'Pago',
+  interrompido: 'Interrompido',
   entregue: 'Entregue',
   cancelada: 'Cancelada',
 };
 
-export const serviceOrderTransitions: Record<ServiceOrderStatus, readonly ServiceOrderStatus[]> = {
-  aberta: ['em_diagnostico', 'cancelada'],
-  em_diagnostico: ['aguardando_aprovacao', 'em_reparo', 'cancelada'],
-  aguardando_aprovacao: ['em_diagnostico', 'em_reparo', 'cancelada'],
-  em_reparo: ['pronta', 'cancelada'],
-  pronta: ['em_reparo', 'pago', 'entregue', 'cancelada'],
-  pago: ['entregue', 'cancelada'],
-  entregue: [],
-  cancelada: [],
+const everyWorkflowStatus = [...serviceOrderWorkflowStatuses] as const;
+
+export const serviceOrderTransitions: Record<ServiceOrderStatus, readonly ServiceOrderWorkflowStatus[]> = {
+  aberta: everyWorkflowStatus,
+  em_diagnostico: everyWorkflowStatus,
+  aguardando_aprovacao: everyWorkflowStatus,
+  aguardando_peca: everyWorkflowStatus,
+  em_reparo: everyWorkflowStatus,
+  pronta: everyWorkflowStatus,
+  pago: everyWorkflowStatus,
+  interrompido: everyWorkflowStatus,
+  entregue: everyWorkflowStatus,
+  cancelada: everyWorkflowStatus,
 };
 
 export interface ServiceOrderHistoryEntry {
