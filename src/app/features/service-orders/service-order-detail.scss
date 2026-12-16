@@ -205,6 +205,22 @@ time,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.overview-client-value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.overview-client-edit {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  min-height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--accent);
+}
 
 .section-nav [aria-pressed='true'],
 .primary-action {

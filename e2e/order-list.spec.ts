@@ -255,6 +255,11 @@ test.describe('Lista de ordens responsiva', () => {
 
   test('permite editar o cliente pelos detalhes da OS', async ({ page }) => {
     await page.goto(`/ordens/${orders[0].id}`);
+    const overviewEdit = page.getByRole('button', { name: 'Editar cliente Cliente de Teste' });
+    await expect(overviewEdit).toBeVisible();
+    await overviewEdit.click();
+    await expect(page.getByRole('heading', { name: 'Editar cliente' })).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar edição do cliente' }).click();
     await page.getByRole('button', { name: 'Cliente', exact: true }).click();
     await page.getByRole('button', { name: 'Editar dados do cliente' }).click();
     await expect(page.getByRole('heading', { name: 'Editar cliente' })).toBeVisible();
@@ -286,7 +291,7 @@ test.describe('Lista de ordens responsiva', () => {
     await page.goto('/ordens');
 
     await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.4');
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.5');
     await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
     await expect(page.locator('.order-item')).toHaveCount(50);
     await expect(page.getByText('Motorola G60')).toBeVisible();
@@ -392,8 +397,8 @@ test.describe('Lista de ordens responsiva', () => {
     await page.evaluate(() => localStorage.setItem('connect-all-app-version', '1.0.0'));
     await page.reload();
 
-    await expect(page).toHaveURL(/app-version=1\.0\.4/);
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.4');
+    await expect(page).toHaveURL(/app-version=1\.0\.5/);
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.5');
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({

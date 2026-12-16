@@ -156,3 +156,5 @@ Quando o sistema detecta que o navegador carregou um build mais recente que o ú
 A rolagem da abertura de OS fica confinada à etapa visível do modal; o documento de fundo fica bloqueado enquanto o diálogo estiver aberto. Clientes podem editar os próprios cadastros. A atualização usa a função `update_client`, que valida documento e atualiza os valores normalizados dentro da empresa. Migration `202612160005_add_secure_client_updates.sql` criada e precisa ser aplicada ao Supabase para habilitar a edição no ambiente publicado.
 
 A edição de clientes cadastrados pelo usuário também está disponível na seleção do cliente durante a abertura da OS e na seção Cliente dos detalhes da OS, usando a mesma validação restrita.
+
+O resumo superior da OS agora também exibe o atalho de edição junto ao nome do cliente, além do acesso já presente na seção Cliente.

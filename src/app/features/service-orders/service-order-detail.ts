@@ -71,7 +71,14 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             </div>
             <div>
               <dt>Cliente</dt>
-              <dd>{{ detail.order.clients?.name ?? 'Cliente indisponível' }}</dd>
+              <dd class="overview-client-value">
+                {{ detail.order.clients?.name ?? 'Cliente indisponível' }}
+                @if (canEditOrderClient() && detail.order.clients; as customer) {
+                  <button type="button" class="overview-client-edit" [attr.aria-label]="'Editar cliente ' + customer.name" title="Editar cliente" (click)="openClientEditor(customer)">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                  </button>
+                }
+              </dd>
             </div>
             <div>
               <dt>Status</dt>
