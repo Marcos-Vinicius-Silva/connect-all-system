@@ -163,3 +163,9 @@
 - Adicionado menu de status no cartão com transições válidas por perfil e confirmação de cancelamento com motivo.
 - Ajustada a navegação móvel para seis atalhos sem quebra de linha nem sobreposição do conteúdo.
 - Corrigida a posição do menu de status para caber no espaço livre acima ou abaixo do botão.
+
+## Unidade ativa
+
+- Eliminada a corrida de carregamento que podia deixar a sessão sem unidade ativa durante a inicialização.
+- Seletor de unidade sincronizado com a associação ativa e com atualizações feitas em outras abas.
+- Teste Playwright cobre as duas unidades simuladas, a troca e a sincronização entre abas.

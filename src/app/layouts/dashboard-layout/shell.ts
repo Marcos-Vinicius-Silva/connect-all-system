@@ -1,10 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth } from '../../core/services/auth';
 import { Theme } from '../../core/services/theme';
 
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ReactiveFormsModule],
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
       <aside id="navigation" class="sidebar">
@@ -118,10 +119,11 @@ import { Theme } from '../../core/services/theme';
               </summary>
               <div class="popover account-popover">
                 @if (auth.memberships().length > 1) {
-                  <label for="company">Empresa</label>
+                  <label for="company">Unidade ativa</label>
                   <select
                     id="company"
-                    [value]="auth.activeCompanyId()"
+                    autocomplete="off"
+                    [formControl]="companyControl"
                     (change)="selectCompany($event)"
                   >
                     @for (membership of auth.memberships(); track membership.companyId) {
@@ -145,11 +147,22 @@ export class Shell {
   readonly auth = inject(Auth);
   private readonly router = inject(Router);
   readonly collapsed = signal(false);
+  readonly companyControl = new FormControl('', { nonNullable: true });
   readonly toggle = (value: boolean): boolean => !value;
+
+  constructor() {
+    effect(() => {
+      const activeCompanyId = this.auth.activeMembership()?.companyId ?? '';
+      if (this.companyControl.value !== activeCompanyId) {
+        this.companyControl.setValue(activeCompanyId, { emitEvent: false });
+      }
+    });
+  }
 
   selectCompany(event: Event): void {
     const companyId = (event.target as HTMLSelectElement).value;
     this.auth.selectCompany(companyId);
+    this.companyControl.setValue(this.auth.activeMembership()?.companyId ?? '', { emitEvent: false });
   }
 
   async signOut(): Promise<void> {

@@ -26,6 +26,7 @@ interface MembershipRow {
 export class Auth {
   private readonly supabase = inject(Supabase);
   private readonly activeCompanyKey = 'connect-all-active-company';
+  private membershipLoadVersion = 0;
 
   readonly session = signal<Session | null>(null);
   readonly user = signal<User | null>(null);
@@ -56,6 +57,16 @@ export class Auth {
 
   constructor() {
     this.initialization = this.initialize();
+    window.addEventListener('storage', (event) => {
+      if (event.key !== this.activeCompanyKey) return;
+      if (!event.newValue) {
+        this.activeCompanyId.set(null);
+        return;
+      }
+      if (this.memberships().some((membership) => membership.companyId === event.newValue)) {
+        this.activeCompanyId.set(event.newValue);
+      }
+    });
   }
 
   waitForInitialization(): Promise<void> {
@@ -111,12 +122,12 @@ export class Auth {
     const { data } = await client.auth.getSession();
     this.applySession(data.session);
 
-    client.auth.onAuthStateChange((_event, session) => {
+    client.auth.onAuthStateChange((event, session) => {
       this.applySession(session);
-      if (session) {
+      if (session && event !== 'INITIAL_SESSION') {
         void this.loadMemberships();
       } else {
-        this.clearSession();
+        if (!session) this.clearSession();
       }
     });
 
@@ -147,6 +158,7 @@ export class Auth {
     if (!client || !userId) {
       return;
     }
+    const request = ++this.membershipLoadVersion;
 
     const { data, error } = await client
       .from('company_memberships')
@@ -154,7 +166,7 @@ export class Auth {
       .eq('user_id', userId)
       .order('company_id');
 
-    if (this.user()?.id !== userId) return;
+    if (this.user()?.id !== userId || request !== this.membershipLoadVersion) return;
     if (error) {
       this.memberships.set([]);
       this.activeCompanyId.set(null);
@@ -172,12 +184,16 @@ export class Auth {
 
     this.memberships.set(memberships);
     const { data: platformAdmin, error: platformAdminError } = await client.rpc('is_platform_admin');
-    if (this.user()?.id !== userId) return;
+    if (this.user()?.id !== userId || request !== this.membershipLoadVersion) return;
     this.isPlatformAdmin.set(!platformAdminError && platformAdmin === true);
 
     const storedCompanyId = localStorage.getItem(this.activeCompanyKey);
-    const selected = memberships.find((membership) => membership.companyId === storedCompanyId);
+    const selected =
+      memberships.find((membership) => membership.companyId === this.activeCompanyId()) ??
+      memberships.find((membership) => membership.companyId === storedCompanyId);
     this.activeCompanyId.set(selected?.companyId ?? null);
+    if (selected) localStorage.setItem(this.activeCompanyKey, selected.companyId);
+    else localStorage.removeItem(this.activeCompanyKey);
   }
 
   private translateAuthError(message: string): string {

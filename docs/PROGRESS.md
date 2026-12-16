@@ -136,3 +136,7 @@ Ação de status movida para um menu no cartão, com as transições permitidas 
 Corrigida a barra inferior para lojas com menu de Equipe e Gestão de lojas: seis atalhos agora cabem em uma única linha no celular, mantendo livre a área dos cartões. O teste móvel confirma a posição em linha dos seis itens.
 
 O menu de mudança de status agora se posiciona dentro da área livre da tela e respeita a barra inferior fixa. O teste Playwright valida os limites visíveis do menu em telas móveis.
+
+## Consistência da unidade ativa
+
+Corrigida a inicialização concorrente dos vínculos da conta: o evento inicial do Supabase não dispara uma segunda carga durante a leitura aguardada pela inicialização. Leituras concorrentes posteriores são descartadas se obsoletas. O seletor “Unidade ativa” acompanha o vínculo efetivo via formulário reativo, e alterações entre abas sincronizam a unidade quando o vínculo está disponível. Playwright desktop confirma a correspondência entre seletor e cabeçalho ao trocar de Connect Hortolândia para Connect Indaiatuba e ao sincronizar a volta por armazenamento.

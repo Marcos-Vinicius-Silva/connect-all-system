@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const companyId = '22222222-2222-4222-8222-222222222222';
+const secondCompanyId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const userId = '33333333-3333-4333-8333-333333333333';
 const clientId = '55555555-5555-4555-8555-555555555555';
 const deviceId = '66666666-6666-4666-8666-666666666666';
@@ -8,6 +9,7 @@ const serviceId = '88888888-8888-4888-8888-888888888888';
 const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
 let paymentSnapshot = { total: 7000, received: 0, payments: [] as unknown[] };
+let membershipRows: Array<Record<string, unknown>> = [];
 
 const orders = Array.from({ length: 53 }, (_, index) => ({
   id: `44444444-4444-4444-8444-${String(index + 1).padStart(12, '0')}`,
@@ -44,6 +46,11 @@ test.describe('Lista de ordens responsiva', () => {
   test.beforeEach(async ({ page }) => {
     createdOrderPayload = null;
     paymentSnapshot = { total: 7000, received: 0, payments: [] };
+    membershipRows = [{
+      role: 'owner',
+      company_id: companyId,
+      companies: { id: companyId, name: 'Unidade de teste' },
+    }];
     const session = {
       access_token: 'e2e-access-token',
       token_type: 'bearer',
@@ -94,16 +101,7 @@ test.describe('Lista de ordens responsiva', () => {
         createdOrderPayload = request.postDataJSON() as Record<string, unknown>;
         await route.fulfill({ json: '77777777-7777-4777-8777-777777777777', headers });
       } else if (url.includes('/company_memberships')) {
-        await route.fulfill({
-          json: [
-            {
-              role: 'owner',
-              company_id: companyId,
-              companies: { id: companyId, name: 'Unidade de teste' },
-            },
-          ],
-          headers,
-        });
+        await route.fulfill({ json: membershipRows, headers });
       } else if (url.includes('/rest/v1/clients')) {
         await route.fulfill({ json: [{ id: clientId, name: 'Cliente de Teste', phone: null, document: null }], headers });
       } else if (url.includes('/rest/v1/client_devices')) {
@@ -270,6 +268,34 @@ test.describe('Lista de ordens responsiva', () => {
     await page.locator('.order-filter-panel select').nth(1).selectOption('pago');
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.locator('.order-item')).toContainText('Pago');
+  });
+
+  test('mantém o seletor alinhado à unidade ativa e sincroniza outra aba', async ({ page }) => {
+    membershipRows = [
+      { role: 'owner', company_id: companyId, companies: { id: companyId, name: 'Connect Hortolândia' } },
+      { role: 'admin', company_id: secondCompanyId, companies: { id: secondCompanyId, name: 'Connect Indaiatuba' } },
+    ];
+    const membershipResponse = page.waitForResponse((response) => response.url().includes('/company_memberships'));
+    await page.goto('/ordens');
+    expect(await (await membershipResponse).json()).toHaveLength(2);
+    const account = page.locator('summary.account');
+    await account.click();
+    const selector = page.getByLabel('Unidade ativa');
+    await expect(selector).toHaveValue(companyId);
+    await expect(account).toContainText('Connect Hortolândia');
+
+    await selector.selectOption(secondCompanyId);
+    await expect(account).toContainText('Connect Indaiatuba');
+    await expect(selector).toHaveValue(secondCompanyId);
+
+    await page.evaluate((nextCompanyId) => {
+      localStorage.setItem('connect-all-active-company', nextCompanyId);
+      window.dispatchEvent(new StorageEvent('storage', {
+        key: 'connect-all-active-company', newValue: nextCompanyId,
+      }));
+    }, companyId);
+    await expect(account).toContainText('Connect Hortolândia');
+    await expect(selector).toHaveValue(companyId);
   });
 
   test('filtra OS canceladas pela aba Lixeira', async ({ page }) => {
