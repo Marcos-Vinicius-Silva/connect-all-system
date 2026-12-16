@@ -1,7 +1,7 @@
 import { AlertBanner } from '../../shared/alert-banner';
 import { AlertStack, DialogAlerts } from '../../shared/alert-stack';
 import { whatsappUrl } from '../../core/utils/whatsapp';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../../core/services/auth';
@@ -16,7 +16,7 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
           <p class="eyebrow">CADASTRO RÁPIDO</p>
           <h1 id="clients-title">Clientes</h1>
         </div>
-        <button type="button" class="secondary" (click)="clientDialog.showModal()">
+        <button type="button" class="secondary" (click)="openNewClient(clientDialog)">
           <i class="bi bi-person-plus" aria-hidden="true"></i>
           Novo cliente
         </button>
@@ -28,10 +28,11 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
         class="form-dialog"
         aria-labelledby="client-dialog-title"
         (cancel)="saving() && $event.preventDefault()"
+        (close)="resetClientForm()"
       >
         <form class="client-form card" [formGroup]="form" (ngSubmit)="submit()">
           <div class="form-heading">
-            <h2 id="client-dialog-title">Novo cliente</h2>
+            <h2 id="client-dialog-title">{{ editingClientId() ? 'Editar cliente' : 'Novo cliente' }}</h2>
             <button
               type="button"
               class="icon-button"
@@ -103,7 +104,7 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
           </div>
 
           <button class="primary" type="submit" [disabled]="form.invalid || saving()">
-            {{ saving() ? 'Salvando...' : 'Cadastrar cliente' }}
+            {{ saving() ? 'Salvando...' : editingClientId() ? 'Salvar alterações' : 'Cadastrar cliente' }}
           </button>
 
           @if (message()) {
@@ -158,6 +159,11 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                   <dt>E-mail</dt>
                   <dd>{{ item.email ?? 'Não informado' }}</dd>
                 </dl>
+                @if (item.created_by === auth.user()?.id) {
+                  <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Editar cliente
+                  </button>
+                }
                 <button type="button" class="open-order" (click)="openOrder(item.id)">
                   <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
                   Abrir OS
@@ -197,15 +203,22 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                     </td>
                     <td>{{ item.email ?? 'Não informado' }}</td>
                     <td>
-                      <button
-                        type="button"
-                        class="open-order"
-                        (click)="openOrder(item.id)"
-                        aria-label="Abrir ordem de serviço para {{ item.name }}"
-                      >
-                        <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
-                        Abrir OS
-                      </button>
+                      <div class="client-actions">
+                        @if (item.created_by === auth.user()?.id) {
+                          <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
+                            <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="open-order"
+                          (click)="openOrder(item.id)"
+                          aria-label="Abrir ordem de serviço para {{ item.name }}"
+                        >
+                          <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
+                          Abrir OS
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -229,6 +242,8 @@ export class ClientsPage {
   readonly message = signal('');
   readonly search = signal('');
   readonly clients = signal<Client[]>([]);
+  readonly editingClientId = signal<string | null>(null);
+  private readonly clientDialog = viewChild.required<ElementRef<HTMLDialogElement>>('clientDialog');
 
   readonly filteredClients = computed(() => {
     const term = this.search()
@@ -287,6 +302,31 @@ export class ClientsPage {
     this.form.controls.document.setValue('');
   }
 
+  openNewClient(dialog: HTMLDialogElement): void {
+    this.resetClientForm();
+    dialog.showModal();
+  }
+
+  openEditClient(item: Client, dialog: HTMLDialogElement): void {
+    if (item.created_by !== this.auth.user()?.id) return;
+    this.message.set('');
+    this.error.set(false);
+    this.editingClientId.set(item.id);
+    this.form.reset({
+      name: item.name,
+      phone: item.phone ?? '',
+      personType: item.person_type,
+      document: item.document ?? '',
+      email: item.email ?? '',
+    });
+    dialog.showModal();
+  }
+
+  resetClientForm(): void {
+    this.editingClientId.set(null);
+    this.form.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+  }
+
   formatDocument(event: Event): void {
     const input = event.target as HTMLInputElement;
     const digits = input.value
@@ -334,6 +374,25 @@ export class ClientsPage {
     this.message.set('');
 
     try {
+      const clientIdToEdit = this.editingClientId();
+      if (clientIdToEdit) {
+        await this.clientsService.update(
+          companyId,
+          clientIdToEdit,
+          this.form.controls.name.value,
+          this.form.controls.phone.value,
+          this.form.controls.email.value,
+          this.form.controls.personType.value,
+          this.form.controls.document.value,
+        );
+        const formValue = this.form.getRawValue();
+        this.clients.update((items) => items.map((item) => item.id === clientIdToEdit
+          ? { ...item, name: formValue.name.trim(), phone: formValue.phone.trim() || null, email: formValue.email.trim() || null, person_type: formValue.personType, document: formValue.document.trim() || null }
+          : item));
+        this.message.set('Os dados do cliente foram atualizados.');
+        this.clientDialog().nativeElement.close();
+        return;
+      }
       const clientId = await this.clientsService.create(
         companyId,
         this.form.controls.name.value,

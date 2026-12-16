@@ -1875,6 +1875,7 @@ export class ServiceOrdersPage {
         person_type: personType,
         document: document.trim() || null,
         created_at: new Date().toISOString(),
+        created_by: this.auth.user()?.id ?? '',
       };
       this.clients.update((items) => [...items, client].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
       this.form.controls.clientId.setValue(clientId);

@@ -8,6 +8,7 @@ const deviceId = '66666666-6666-4666-8666-666666666666';
 const serviceId = '88888888-8888-4888-8888-888888888888';
 const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
+let updatedClientPayload: Record<string, unknown> | null = null;
 let paymentSnapshot = { total: 7000, received: 0, payments: [] as unknown[] };
 let membershipRows: Array<Record<string, unknown>> = [];
 
@@ -45,6 +46,7 @@ const orders = Array.from({ length: 53 }, (_, index) => ({
 test.describe('Lista de ordens responsiva', () => {
   test.beforeEach(async ({ page }) => {
     createdOrderPayload = null;
+    updatedClientPayload = null;
     paymentSnapshot = { total: 7000, received: 0, payments: [] };
     membershipRows = [{
       role: 'owner',
@@ -100,10 +102,16 @@ test.describe('Lista de ordens responsiva', () => {
       } else if (url.includes('/rpc/create_service_order_with_details')) {
         createdOrderPayload = request.postDataJSON() as Record<string, unknown>;
         await route.fulfill({ json: '77777777-7777-4777-8777-777777777777', headers });
+      } else if (url.includes('/rpc/update_client')) {
+        updatedClientPayload = request.postDataJSON() as Record<string, unknown>;
+        await route.fulfill({ json: clientId, headers });
       } else if (url.includes('/company_memberships')) {
         await route.fulfill({ json: membershipRows, headers });
+      } else if (url.includes('/rest/v1/clients') && request.method() === 'PATCH') {
+        updatedClientPayload = request.postDataJSON() as Record<string, unknown>;
+        await route.fulfill({ json: [{ id: clientId }], headers });
       } else if (url.includes('/rest/v1/clients')) {
-        await route.fulfill({ json: [{ id: clientId, name: 'Cliente de Teste', phone: null, document: null }], headers });
+        await route.fulfill({ json: [{ id: clientId, company_id: companyId, name: 'Cliente de Teste', phone: null, email: null, person_type: 'fisica', document: null, created_at: new Date().toISOString(), created_by: userId }], headers });
       } else if (url.includes('/rest/v1/client_devices')) {
         await route.fulfill({ json: [{ id: deviceId, company_id: companyId, client_id: clientId, model: 'Aparelho de teste', created_at: new Date().toISOString() }], headers });
       } else if (url.includes('/rest/v1/company_service_catalog')) {
@@ -203,11 +211,43 @@ test.describe('Lista de ordens responsiva', () => {
     expect(cardLayout.copyBottom).toBeLessThanOrEqual(cardLayout.cardBottom);
   });
 
+  test('edita os dados de um cliente cadastrado pelo usuário', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/clientes');
+    const clientCard = page.locator('.mobile-client-card').filter({ hasText: 'Cliente de Teste' });
+    await clientCard.getByRole('button', { name: 'Editar cliente' }).click();
+    await expect(page.getByRole('heading', { name: 'Editar cliente' })).toBeVisible();
+    await page.getByLabel('Nome', { exact: true }).fill('Cliente Atualizado');
+
+    const updateRequest = page.waitForRequest((request) => request.url().includes('/rpc/update_client'));
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await updateRequest;
+
+    expect(updatedClientPayload).toMatchObject({ target_company_id: companyId, target_client_id: clientId, client_name: 'Cliente Atualizado' });
+    await expect(page.locator('.mobile-client-card')).toContainText('Cliente Atualizado');
+  });
+
+  test('mantém o scroll da OS dentro do modal e bloqueia a página ao fundo', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/ordens');
+    await page.evaluate(() => window.scrollTo(0, 300));
+    const backgroundScrollBefore = await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0);
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    const scrollState = await page.evaluate(() => ({
+      backgroundOverflow: getComputedStyle(document.body).overflow,
+      stepOverflow: getComputedStyle(document.querySelector('.client-step')!).overflowY,
+      backgroundScroll: document.scrollingElement?.scrollTop ?? 0,
+    }));
+    expect(scrollState.backgroundOverflow).toBe('hidden');
+    expect(scrollState.stepOverflow).toBe('auto');
+    expect(scrollState.backgroundScroll).toBe(backgroundScrollBefore);
+  });
+
   test('apresenta cartões e paginação sem rolagem horizontal', async ({ page }, testInfo) => {
     await page.goto('/ordens');
 
     await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.2');
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.3');
     await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
     await expect(page.locator('.order-item')).toHaveCount(50);
     await expect(page.getByText('Motorola G60')).toBeVisible();
@@ -313,8 +353,8 @@ test.describe('Lista de ordens responsiva', () => {
     await page.evaluate(() => localStorage.setItem('connect-all-app-version', '1.0.0'));
     await page.reload();
 
-    await expect(page).toHaveURL(/app-version=1\.0\.2/);
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.2');
+    await expect(page).toHaveURL(/app-version=1\.0\.3/);
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.3');
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({

@@ -118,6 +118,7 @@ dialog.form-dialog:has(.order-form) .order-form {
   max-height: 100%;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -347,6 +348,7 @@ dialog.audit-dialog::backdrop { background: #11182799; }
 .form-dialog {
   width: min(42rem, calc(100% - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
+  overscroll-behavior: contain;
   padding: 0;
   border: 0;
   border-radius: var(--radius);
@@ -356,6 +358,10 @@ dialog.audit-dialog::backdrop { background: #11182799; }
 
 .form-dialog::backdrop {
   background: #091426b3;
+}
+body:has(dialog.form-dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 :is(.warranty-public, .tracking-public) {
@@ -502,6 +508,7 @@ dialog.audit-dialog::backdrop { background: #11182799; }
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+    touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     scroll-padding-block: 1rem 1.5rem;
   }

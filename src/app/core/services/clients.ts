@@ -12,6 +12,7 @@ export interface Client {
   person_type: PersonType;
   document: string | null;
   created_at: string;
+  created_by: string;
 }
 
 export interface ClientDevice {
@@ -34,7 +35,7 @@ export class Clients {
 
     const { data, error } = await client
       .from('clients')
-      .select('id, company_id, name, phone, email, person_type, document, created_at')
+      .select('id, company_id, name, phone, email, person_type, document, created_at, created_by')
       .eq('company_id', companyId)
       .order('name');
 
@@ -43,6 +44,37 @@ export class Clients {
     }
 
     return (data ?? []) as Client[];
+  }
+
+  async update(
+    companyId: string,
+    clientId: string,
+    name: string,
+    phone: string,
+    email: string,
+    personType: PersonType,
+    document: string,
+  ): Promise<void> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+
+    const { data, error } = await client.rpc('update_client', {
+      target_company_id: companyId,
+      target_client_id: clientId,
+      client_name: name.trim(),
+      client_phone: phone.trim() || null,
+      client_email: email.trim() || null,
+      client_person_type: personType,
+      client_document: document.trim() || null,
+    });
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('Este telefone ou documento já está cadastrado para esta empresa.');
+      }
+      throw new Error(error.message || 'Não foi possível atualizar o cliente.');
+    }
+    if (!data) throw new Error('Não foi possível localizar o cliente para atualizar.');
   }
 
   async create(

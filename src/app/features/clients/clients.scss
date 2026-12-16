@@ -161,6 +161,24 @@ th {
   font-weight: 700;
   white-space: nowrap;
 }
+.client-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.edit-client {
+  min-height: 2.25rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.edit-client i {
+  margin-right: 0.25rem;
+}
 .open-order i {
   margin-right: 0.25rem;
 }
