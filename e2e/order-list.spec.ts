@@ -4,6 +4,8 @@ const companyId = '22222222-2222-4222-8222-222222222222';
 const userId = '33333333-3333-4333-8333-333333333333';
 const clientId = '55555555-5555-4555-8555-555555555555';
 const deviceId = '66666666-6666-4666-8666-666666666666';
+const serviceId = '88888888-8888-4888-8888-888888888888';
+const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
 
 const orders = Array.from({ length: 53 }, (_, index) => ({
@@ -79,7 +81,9 @@ test.describe('Lista de ordens responsiva', () => {
       } else if (url.includes('/rpc/is_platform_admin')) {
         await route.fulfill({ json: true, headers });
       } else if (url.includes('/rpc/list_order_assignees')) {
-        await route.fulfill({ json: [], headers });
+        await route.fulfill({ json: [{ user_id: userId, display_name: 'Técnico Teste', assignable: true }], headers });
+      } else if (url.includes('/rpc/list_order_intake_members')) {
+        await route.fulfill({ json: [{ user_id: userId, display_name: 'Responsável Teste', role: 'owner' }], headers });
       } else if (url.includes('/rpc/change_service_order_status')) {
         await route.fulfill({ json: null, headers });
       } else if (url.includes('/rpc/create_service_order_with_details')) {
@@ -100,6 +104,10 @@ test.describe('Lista de ordens responsiva', () => {
         await route.fulfill({ json: [{ id: clientId, name: 'Cliente de Teste', phone: null, document: null }], headers });
       } else if (url.includes('/rest/v1/client_devices')) {
         await route.fulfill({ json: [{ id: deviceId, company_id: companyId, client_id: clientId, model: 'Aparelho de teste', created_at: new Date().toISOString() }], headers });
+      } else if (url.includes('/rest/v1/company_service_catalog')) {
+        await route.fulfill({ json: [{ id: serviceId, company_id: companyId, name: 'Troca de tela', price_cents: 7000, active: true }], headers });
+      } else if (url.includes('/rest/v1/stock_parts')) {
+        await route.fulfill({ json: [{ id: partId, sku: 'TELA-1', name: 'Tela de teste', minimum: 0, on_hand: 5, reserved: 1 }], headers });
       } else if (url.includes('/rest/v1/service_orders')) {
         await route.fulfill({ json: orders, headers });
       } else {
@@ -118,11 +126,18 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.getByRole('heading', { name: 'Segurança do dispositivo' })).toBeVisible();
     await page.getByLabel('Senha numérica ou alfanumérica (opcional)').fill('senha-teste-123');
     await page.getByRole('button', { name: /Continuar/ }).click();
+    await expect(page.getByRole('heading', { name: 'Serviços e valores' })).toBeVisible();
+    await page.locator('.service-catalog-item input').check();
+    await page.locator('.opening-payment-toggle input').check();
+    await page.getByLabel('Sinal recebido (R$)').fill('20.00');
+    await page.getByLabel('Forma de pagamento').selectOption('pix');
+    await page.locator('.opening-responsibles select').nth(1).selectOption(userId);
+    await page.getByRole('button', { name: /Continuar/ }).click();
     await page.getByLabel('Defeito relatado').fill('Tela quebrada');
     const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
     await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
     await createRequest;
-    expect(createdOrderPayload).toMatchObject({ target_unlock_type: 'password', target_unlock_secret: 'senha-teste-123' });
+    expect(createdOrderPayload).toMatchObject({ target_unlock_type: 'password', target_unlock_secret: 'senha-teste-123', target_items: [{ item_type: 'service', catalog_service_id: serviceId, description: 'Troca de tela', quantity: 1, unit_price_cents: 7000 }], target_received_by: userId, target_assigned_to: userId, target_initial_payment_cents: 2000, target_initial_payment_method: 'pix' });
     await expect(page.getByRole('status').getByText('Ordem de serviço criada com sucesso.')).toBeVisible();
   });
 
@@ -139,6 +154,8 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.pattern-grid button.selected')).toHaveCount(4);
     await expect(page.getByText('4 pontos selecionados')).toBeVisible();
     await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.locator('.service-catalog-item input').check();
+    await page.getByRole('button', { name: /Continuar/ }).click();
     await page.getByLabel('Defeito relatado').fill('Tela quebrada');
     const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
     await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
@@ -146,20 +163,34 @@ test.describe('Lista de ordens responsiva', () => {
     expect(createdOrderPayload).toMatchObject({ target_unlock_type: 'pattern', target_unlock_secret: '1-2-5-8' });
   });
 
-  test('permite continuar sem informar credencial do aparelho', async ({ page }) => {
+  test('reserva peça de estoque com fornecedor e permite não informar credencial', async ({ page }) => {
     await page.goto('/ordens');
     await page.getByRole('button', { name: 'Nova ordem' }).click();
     await page.getByRole('button', { name: /Cliente de Teste/ }).click();
     await page.getByRole('button', { name: /Continuar/ }).click();
     await page.getByRole('button', { name: /Aparelho de teste/ }).click();
     await page.getByRole('button', { name: /Continuar/ }).click();
-    await expect(page.getByRole('button', { name: /Continuar/ })).toBeEnabled();
+    await page.getByRole('button', { name: /Continuar/ }).click();
+    await page.getByRole('button', { name: 'Adicionar peça' }).click();
+    await page.getByLabel('Peça do estoque').selectOption(partId);
+    await page.getByLabel('Quantidade').fill('2');
+    await page.getByLabel('Valor unitário (R$)').fill('12.50');
+    await page.getByLabel('Fornecedor da peça (opcional)').fill('Fornecedor teste');
+    await page.getByRole('button', { name: 'Adicionar peça', exact: true }).last().click();
     await page.getByRole('button', { name: /Continuar/ }).click();
     await page.getByLabel('Defeito relatado').fill('Tela quebrada');
     const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/create_service_order_with_details'));
     await page.getByRole('button', { name: 'Criar ordem de serviço' }).click();
     await createRequest;
-    expect(createdOrderPayload).toMatchObject({ target_unlock_type: null, target_unlock_secret: null });
+    expect(createdOrderPayload).toMatchObject({ target_unlock_type: null, target_unlock_secret: null, target_items: [{ item_type: 'part', part_id: partId, description: 'Tela de teste', quantity: 2, unit_price_cents: 1250, supplier: 'Fornecedor teste' }], target_initial_payment_cents: 0 });
+  });
+
+  test('ocupa toda a largura da tela no modal de criação em celular', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova ordem' }).click();
+    const bounds = await page.getByRole('dialog', { name: 'Nova Ordem de Serviço' }).evaluate((dialog) => ({ width: dialog.getBoundingClientRect().width, viewport: document.documentElement.clientWidth }));
+    expect(bounds.width).toBeCloseTo(bounds.viewport, 0);
   });
 
   test('apresenta cartões e paginação sem rolagem horizontal', async ({ page }, testInfo) => {

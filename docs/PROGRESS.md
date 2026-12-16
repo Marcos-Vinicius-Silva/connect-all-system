@@ -1,5 +1,9 @@
 # Progresso
 
+## Serviços, peças e responsáveis na abertura da OS
+
+A nova OS inclui seleção de serviços do catálogo da loja, criação de serviço com valor, peças do estoque ou avulsas, fornecedor opcional, pagamento inicial opcional, recebedor e executor. O total e os itens são preservados no atendimento, e peças de estoque são reservadas junto com a criação da OS. Foi ajustada a apresentação do diálogo para ocupar toda a largura e altura do celular em todas as etapas. Migration `202612160002_add_service_order_services_and_opening_details.sql` aplicada e registrada no Supabase. Verificação concluída: build, lint, 13 testes unitários e 14 cenários Playwright em Chromium desktop e mobile.
+
 ## Segurança do dispositivo na abertura da OS
 
 O fluxo de nova OS agora inclui uma etapa opcional de senha numérica/alfanumérica ou desenho de desbloqueio entre a seleção do aparelho e o diagnóstico. A credencial segue para uma função transacional e fica criptografada no Supabase Vault, separada dos dados normais da OS. Proprietários e administradores podem consultá-la; técnicos apenas quando criaram ou receberam a OS. O banco apaga o segredo quando a OS é entregue, cancelada ou excluída. A migration `202612160001_add_service_order_unlock_credentials.sql` foi aplicada no Supabase; RLS, privilégios e exclusão automática foram conferidos. Os cenários Playwright desktop/mobile passaram (12/12), os testes unitários passaram (13/13), e build e lint concluíram.

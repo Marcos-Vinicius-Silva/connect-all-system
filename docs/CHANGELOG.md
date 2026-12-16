@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Etapas adicionais na abertura da OS
+
+- Adicionadas seleção de serviços do catálogo da loja, peças do estoque e peças avulsas com fornecedor opcional.
+- Adicionados sinal opcional, pessoa que recebeu o aparelho e executor do reparo.
+- Itens, total, recebimento inicial e reserva de estoque são gravados de forma transacional.
+- Ajustado o modal de OS para ocupar 100% da tela no celular em todas as etapas.
+
 ## Segurança do dispositivo na abertura da OS
 
 - Adicionada etapa opcional para senha ou desenho de desbloqueio ao abrir uma OS.

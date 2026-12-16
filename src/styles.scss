@@ -99,7 +99,7 @@ button:not(:disabled) {
   .orders-page .page-heading .primary { width: 100%; margin-left: 3.75rem; }
 }
 
-dialog.form-dialog:has(.client-step) {
+dialog.form-dialog:has(.order-form) {
   inset: 0;
   width: 100vw;
   max-width: none;
@@ -109,7 +109,7 @@ dialog.form-dialog:has(.client-step) {
   border-radius: 0;
   overflow: hidden;
 }
-dialog.form-dialog:has(.client-step) .order-form {
+dialog.form-dialog:has(.order-form) .order-form {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -122,7 +122,7 @@ dialog.form-dialog:has(.client-step) .order-form {
   border-radius: 0;
   box-shadow: none;
 }
-dialog.form-dialog:has(.client-step) .form-heading {
+dialog.form-dialog:has(.order-form) .form-heading {
   flex: none;
   min-height: 5.25rem;
   align-items: center;
@@ -134,9 +134,9 @@ dialog.form-dialog:has(.client-step) .form-heading {
 }
 .form-title { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .form-title > i { flex: none; color: var(--accent); font-size: 1.6rem; }
-dialog.form-dialog:has(.client-step) .form-heading h2 { margin: 0; font-size: 1.3rem; line-height: 1.35; }
-dialog.form-dialog:has(.client-step) .form-heading .icon-button { order: -1; }
-.client-step, .order-details-step { flex: 1; min-height: 0; padding: 1.25rem; background: var(--background); }
+dialog.form-dialog:has(.order-form) .form-heading h2 { margin: 0; font-size: 1.3rem; line-height: 1.35; }
+dialog.form-dialog:has(.order-form) .form-heading .icon-button { order: -1; }
+.client-step, .order-details-step, .device-security-step, .opening-services-step { flex: 1 1 auto; min-height: 0; padding: 1.25rem; background: var(--background); }
 .step-intro { margin: 0.75rem 0 1.5rem; text-align: center; }
 .step-intro h3 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.2; }
 .step-intro p { margin: 0.5rem 0 0; color: var(--muted); font-size: 1rem; }
@@ -171,9 +171,9 @@ dialog.form-dialog:has(.client-step) .form-heading .icon-button { order: -1; }
 .order-details-step > textarea { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); padding: 0.75rem; }
 .order-details-step > details { margin-block: 1rem; }
 @media (min-width: 48rem) {
-  dialog.form-dialog:has(.client-step) { inset: 50% auto auto 50%; width: min(44rem, calc(100vw - 2rem)); height: min(54rem, calc(100dvh - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; border-radius: var(--radius); transform: translate(-50%, -50%); }
-  dialog.form-dialog:has(.client-step) .order-form { border-radius: var(--radius); }
-  dialog.form-dialog:has(.client-step) .form-heading { padding-inline: 1.5rem; }
+  dialog.form-dialog:has(.order-form) { inset: 50% auto auto 50%; width: min(44rem, calc(100vw - 2rem)); height: min(54rem, calc(100dvh - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; border-radius: var(--radius); transform: translate(-50%, -50%); }
+  dialog.form-dialog:has(.order-form) .order-form { border-radius: var(--radius); }
+  dialog.form-dialog:has(.order-form) .form-heading { padding-inline: 1.5rem; }
   .client-step, .order-details-step { padding: 1.5rem; }
   .client-picker { padding: 1.25rem; }
   .order-dialog-footer { padding-inline: 1.5rem; }
@@ -488,13 +488,15 @@ dialog.audit-dialog::backdrop { background: #11182799; }
 
 /* Mobile: keep form fields in their own scroll area, separate from the action bar. */
 @media (max-width: 47.999rem) {
-  dialog.form-dialog:has(.client-step) .order-form {
+  dialog.form-dialog:has(.order-form) .order-form {
     overflow: hidden;
     min-height: 0;
   }
 
-  dialog.form-dialog:has(.client-step) .client-step,
-  dialog.form-dialog:has(.client-step) .order-details-step {
+  dialog.form-dialog:has(.order-form) .client-step,
+  dialog.form-dialog:has(.order-form) .order-details-step,
+  dialog.form-dialog:has(.order-form) .device-security-step,
+  dialog.form-dialog:has(.order-form) .opening-services-step {
     flex: 1 1 auto;
     min-height: 0;
     overflow-x: hidden;
@@ -504,7 +506,7 @@ dialog.audit-dialog::backdrop { background: #11182799; }
     scroll-padding-block: 1rem 1.5rem;
   }
 
-  dialog.form-dialog:has(.client-step) .order-dialog-footer {
+  dialog.form-dialog:has(.order-form) .order-dialog-footer {
     position: relative;
     inset: auto;
     display: grid;
@@ -514,20 +516,60 @@ dialog.audit-dialog::backdrop { background: #11182799; }
     padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   }
 
-  dialog.form-dialog:has(.client-step) .order-dialog-footer:has(.back-button) {
+  dialog.form-dialog:has(.order-form) .order-dialog-footer:has(.back-button) {
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   }
 
-  dialog.form-dialog:has(.client-step) .order-dialog-footer button {
+  dialog.form-dialog:has(.order-form) .order-dialog-footer button {
     width: 100%;
     min-width: 0;
     min-height: 3rem;
     margin: 0;
   }
 
-  dialog.form-dialog:has(.client-step) .new-client-step > input,
-  dialog.form-dialog:has(.client-step) .split-fields > input,
-  dialog.form-dialog:has(.client-step) .split-fields > select {
+  dialog.form-dialog:has(.order-form) .new-client-step > input,
+  dialog.form-dialog:has(.order-form) .split-fields > input,
+  dialog.form-dialog:has(.order-form) .split-fields > select {
     scroll-margin-block: 1rem 1.5rem;
   }
 }
+
+.opening-services-step { display: grid; align-content: start; gap: .85rem; overflow-x: hidden; }
+.opening-services-step .step-intro { margin: .25rem 0 .35rem; }
+.opening-card { display: grid; gap: .85rem; min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.service-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-width: 0; }
+.service-picker-heading > strong { font-size: 1rem; }
+.outline-service { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--accent); background: var(--surface); font-weight: 700; white-space: nowrap; }
+.parts-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.service-search { position: relative; display: flex; align-items: center; min-width: 0; }
+.service-search > i { position: absolute; left: .75rem; color: var(--muted); }
+.service-search input { width: 100%; min-height: 3rem; padding: .65rem .75rem .65rem 2.35rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--app-glow); }
+.service-catalog-list { display: grid; gap: .5rem; max-height: 14rem; overflow-y: auto; overscroll-behavior: contain; }
+.service-catalog-item { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .65rem; min-height: 3.5rem; padding: .65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface); }
+.service-catalog-item input, .opening-payment-toggle input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+.service-catalog-item > span { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.service-catalog-item > strong { white-space: nowrap; }
+.catalog-service-form, .opening-item-form { display: grid; gap: .7rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--app-glow); }
+.catalog-service-form label, .opening-item-form label, .opening-payment-form label, .opening-responsibles label { display: grid; gap: .3rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.catalog-service-form input, .opening-item-form input, .opening-item-form select, .opening-payment-form input, .opening-payment-form select, .opening-responsibles select { width: 100%; min-width: 0; min-height: 2.8rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface); font-size: 1rem; font-weight: 400; text-transform: none; }
+.opening-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+.opening-selected-items { display: grid; gap: .5rem; }
+.opening-selected-item { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .5rem; padding: .7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.opening-selected-item > span { display: grid; min-width: 0; }
+.opening-selected-item > span strong { overflow-wrap: anywhere; }
+.opening-selected-item small { overflow-wrap: anywhere; color: var(--muted); }
+.opening-selected-item > strong { white-space: nowrap; }
+.opening-selected-item > button { min-width: 2.5rem; min-height: 2.5rem; border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; }
+.opening-total { display: flex; justify-content: space-between; gap: .6rem; padding-top: .7rem; border-top: 1px solid var(--border); font-weight: 750; }
+.opening-payment-toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 4rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.opening-payment-toggle > span { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.opening-payment-toggle i { color: var(--accent); }
+.opening-payment-toggle small { color: var(--muted); }
+.opening-payment-form > small { color: var(--muted); }
+.opening-responsibles h4 { display: flex; align-items: center; gap: .55rem; margin: 0; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }
+.opening-responsibles h4 i { color: var(--accent); }
+.order-item-details { display: grid; gap: .45rem; padding: 0; list-style: none; }
+.order-item-details li { display: flex; justify-content: space-between; gap: .75rem; padding: .65rem; border-bottom: 1px solid var(--border); }
+.order-item-details li > span { display: grid; min-width: 0; }
+.order-item-details small { color: var(--muted); }
+@media (min-width: 48rem) { .client-step, .order-details-step, .device-security-step, .opening-services-step { padding: 1.5rem; } }

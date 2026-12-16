@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import type { CompanyRole } from './auth';
 import { Supabase } from './supabase';
 
 export type ServiceOrderStatus =
@@ -47,6 +48,15 @@ export interface ServiceOrderActivityEntry {
   occurred_at: string;
 }
 
+export interface ServiceOrderItem {
+  id: string;
+  item_type: OpeningItemType;
+  description: string;
+  quantity: number;
+  unit_price_cents: number;
+  supplier: string | null;
+}
+
 export interface OrderAssignee {
   user_id: string;
   display_name: string;
@@ -88,6 +98,39 @@ export interface OrderUnlockCredential {
   credential_secret: string;
 }
 
+export interface ServiceCatalogItem {
+  id: string;
+  company_id: string;
+  name: string;
+  price_cents: number;
+  active: boolean;
+}
+
+export interface OrderIntakeMember {
+  user_id: string;
+  display_name: string;
+  role: CompanyRole;
+}
+
+export type OpeningItemType = 'service' | 'part' | 'part_manual';
+export interface OpeningOrderItem {
+  item_type: OpeningItemType;
+  catalog_service_id: string | null;
+  part_id: string | null;
+  description: string;
+  quantity: number;
+  unit_price_cents: number;
+  supplier: string | null;
+}
+
+export interface OrderOpeningDetails {
+  items: OpeningOrderItem[];
+  receivedBy: string;
+  assignedTo: string | null;
+  initialPaymentCents: number;
+  initialPaymentMethod: string | null;
+}
+
 interface ServiceOrderPhotoRow {
   photo_type: 'antes' | 'depois';
   storage_path: string;
@@ -106,6 +149,8 @@ interface ServiceOrderRow extends OrderAssignment {
   intake_checks?: IntakeChecks;
   created_at: string;
   created_by?: string;
+  received_by?: string | null;
+  service_order_items?: ServiceOrderItem[];
   service_order_photos?: ServiceOrderPhotoRow[];
   clients:
     | { id: string; name: string; phone: string | null }
@@ -126,6 +171,8 @@ export interface ServiceOrder extends OrderAssignment {
   intake_checks?: IntakeChecks;
   created_at: string;
   created_by?: string;
+  received_by?: string | null;
+  service_order_items?: ServiceOrderItem[];
   photo_urls: {
     antes: string | null;
     depois: string | null;
@@ -300,6 +347,34 @@ export class ServiceOrders {
     return data ?? [];
   }
 
+  async listIntakeMembers(company: string): Promise<OrderIntakeMember[]> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('list_order_intake_members', { company });
+    if (error) throw new Error('Não foi possível consultar a equipe desta loja.');
+    return data ?? [];
+  }
+
+  async serviceCatalog(company: string): Promise<ServiceCatalogItem[]> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.from('company_service_catalog')
+      .select('id, company_id, name, price_cents, active').eq('company_id', company)
+      .eq('active', true).order('name');
+    if (error) throw new Error('Não foi possível carregar o catálogo de serviços.');
+    return data ?? [];
+  }
+
+  async saveCatalogService(company: string, name: string, priceCents: number): Promise<ServiceCatalogItem> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('save_company_service_catalog_item', {
+      company, service_name: name, price_cents: priceCents,
+    });
+    if (error) throw new Error(error.code === 'P0001' ? error.message : 'Não foi possível cadastrar o serviço.');
+    return { id: data as string, company_id: company, name, price_cents: priceCents, active: true };
+  }
+
   async saveAssignment(
     company: string,
     order: ServiceOrder,
@@ -349,7 +424,7 @@ export class ServiceOrders {
       .from('service_orders')
       .select(
         orderId
-          ? '*, clients(id, name, phone), service_order_photos(photo_type, storage_path)'
+          ? '*, clients(id, name, phone), service_order_photos(photo_type, storage_path), service_order_items(id, item_type, description, quantity, unit_price_cents, supplier)'
           : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, created_by, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
       )
       .eq('company_id', companyId)
@@ -397,6 +472,7 @@ export class ServiceOrders {
     problemDescription: string,
     internalNotes: string,
     intake?: OrderIntake,
+    opening?: OrderOpeningDetails,
   ): Promise<string> {
     const client = this.supabase.client;
     if (!client) {
@@ -418,6 +494,11 @@ export class ServiceOrders {
       target_final_report: intake?.finalReport.trim() ?? null,
       target_unlock_type: intake?.unlockType ?? null,
       target_unlock_secret: intake?.unlockSecret ?? null,
+      target_items: opening?.items ?? [],
+      target_received_by: opening?.receivedBy ?? null,
+      target_assigned_to: opening?.assignedTo ?? null,
+      target_initial_payment_cents: opening?.initialPaymentCents ?? 0,
+      target_initial_payment_method: opening?.initialPaymentMethod ?? null,
     });
 
     if (error) {

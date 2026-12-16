@@ -21,6 +21,7 @@ import {
   serviceOrderStatusLabels,
   serviceOrderTransitions,
   type OrderAssignee,
+  type OrderIntakeMember,
   type ServiceOrderDetails,
   type ServiceOrderStatus,
 } from '../../core/services/service-orders';
@@ -219,6 +220,11 @@ import { OrderTrackingPanel } from './order-tracking-panel';
           <h2 id="detail-reparo" tabindex="-1">{{ sectionLabels.reparo }}</h2>
           <section class="card" aria-labelledby="order-data">
             <h2 id="order-data">Dados do atendimento</h2>
+            @if (detail.order.service_order_items?.length) {
+              <h3>Serviços e peças</h3>
+              <ul class="order-item-details">@for (item of detail.order.service_order_items; track item.id) {<li><span><strong>{{ item.description }}</strong> · {{ item.quantity }} un.@if (item.supplier) {<small>Fornecedor: {{ item.supplier }}</small>}</span><strong>{{ formatMoney(item.unit_price_cents * item.quantity) }}</strong></li>}</ul>
+            }
+            @if (detail.order.received_by) { <p><strong>Recebido por</strong> {{ receivedByName() }}</p> }
             @if (detail.order.device_model; as model) {
               <p><strong>Aparelho</strong> {{ model }}</p>
             }
@@ -539,6 +545,7 @@ export class ServiceOrderDetail {
     return url ? orderLabelQr(url.href) : null;
   });
   readonly assignees = signal<OrderAssignee[]>([]);
+  readonly intakeMembers = signal<OrderIntakeMember[]>([]);
   readonly feedback = signal<AlertMessage | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -566,6 +573,10 @@ export class ServiceOrderDetail {
       ? (this.assignees().find((person) => person.user_id === id)?.display_name ??
           'Responsável indisponível')
       : 'Sem responsável';
+  });
+  readonly receivedByName = computed(() => {
+    const id = this.details()?.order.received_by;
+    return id ? (this.intakeMembers().find((member) => member.user_id === id)?.display_name ?? 'Pessoa indisponível') : 'Não informado';
   });
   readonly contactUrl = computed(() => {
     const order = this.details()?.order;
@@ -868,6 +879,10 @@ export class ServiceOrderDetail {
     );
   }
 
+  formatMoney(cents: number): string {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+  }
+
   private report(error: unknown, fallback: string): void {
     this.feedback.set({ text: error instanceof Error ? error.message : fallback, tone: 'error' });
   }
@@ -876,12 +891,14 @@ export class ServiceOrderDetail {
     const version = ++this.loadVersion;
     this.loading.set(true);
     try {
-      const [details, assignees] = await Promise.all([
+      const [details, assignees, intakeMembers] = await Promise.all([
         this.orders.details(company, order),
         this.orders.listAssignees(company),
+        this.orders.listIntakeMembers(company),
       ]);
       if (version !== this.loadVersion) return;
       this.details.set(details);
+      this.intakeMembers.set(intakeMembers);
       this.unlockCredential.set(null);
       this.unlockNotFound.set(false);
       this.unlockError.set('');

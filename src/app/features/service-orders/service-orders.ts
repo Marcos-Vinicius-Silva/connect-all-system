@@ -26,6 +26,9 @@ import {
 } from '../../core/utils/order-completion';
 import {
   OrderAssignee,
+  OrderIntakeMember,
+  OpeningOrderItem,
+  ServiceCatalogItem,
   ServiceOrderAuditRow,
   ServiceOrder,
   ServiceOrders,
@@ -36,6 +39,7 @@ import {
   serviceOrderTransitions,
   serviceOrderStatusLabels,
 } from '../../core/services/service-orders';
+import { availableUnits, Stock, StockPart } from '../../core/services/stock';
 
 @Component({
   imports: [
@@ -121,7 +125,43 @@ import {
           </div>
 
           @if (!orderDetailsStep()) {
-            @if (orderSecurityStep()) {
+            @if (orderServicesStep()) {
+              <section class="opening-services-step" aria-labelledby="opening-services-title">
+                <div class="step-intro"><h3 id="opening-services-title">Serviços e valores</h3><p>Selecione os serviços, peças e responsáveis pelo atendimento.</p></div>
+                <article class="opening-card service-picker-card">
+                  <div class="service-picker-heading"><strong>Selecione os serviços</strong><button type="button" class="outline-service" (click)="showNewCatalogService.set(!showNewCatalogService())"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo serviço</button></div>
+                  <label class="service-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar serviço</span><input type="search" [value]="serviceSearch()" (input)="serviceSearch.set(searchInput($event))" placeholder="Buscar serviço, ex.: troca de tela" /></label>
+                  @if (catalogLoading()) { <p class="client-empty">Carregando serviços...</p> }
+                  @else if (filteredServiceCatalog().length) {
+                    <div class="service-catalog-list" role="group" aria-label="Catálogo de serviços">
+                      @for (item of filteredServiceCatalog(); track item.id) {<label class="service-catalog-item"><input type="checkbox" [checked]="selectedServiceIds().includes(item.id)" (change)="toggleCatalogService(item)"/><span>{{ item.name }}</span><strong>{{ openingMoney(item.price_cents) }}</strong></label>}
+                    </div>
+                  } @else { <p class="client-empty">Nenhum serviço no catálogo. Cadastre um serviço para selecioná-lo nesta OS.</p> }
+                  @if (showNewCatalogService()) {
+                    <div class="catalog-service-form" [formGroup]="newCatalogServiceForm"><strong>Adicionar ao catálogo da loja</strong><label>Nome do serviço<input formControlName="name" maxlength="120" placeholder="Ex.: Troca de tela" /></label><label>Valor (R$)<input type="number" inputmode="decimal" min="0" max="50000000000" step="0.01" formControlName="price" /></label><button type="button" class="primary" [disabled]="newCatalogServiceForm.invalid || catalogSaving()" (click)="saveCatalogService()">{{ catalogSaving() ? 'Salvando...' : 'Salvar e selecionar' }}</button></div>
+                  }
+                </article>
+                <article class="opening-card parts-card">
+                  <div class="service-picker-heading"><strong>Peças</strong><div class="parts-actions"><button type="button" class="outline-service" (click)="toggleStockPartForm()"><i class="bi bi-box-seam" aria-hidden="true"></i> Adicionar peça</button><button type="button" class="outline-service" (click)="showManualPartForm.update(value => !value)"><i class="bi bi-plus-lg" aria-hidden="true"></i> Peça avulsa</button></div></div>
+                  @if (showStockPartForm()) {
+                    <div class="opening-item-form"><label>Peça do estoque<select [value]="stockPartForm.controls.partId.value" (change)="selectStockPart($event)"><option value="">Selecione uma peça</option>@for (part of stockParts(); track part.id) {<option [value]="part.id">{{ part.name }} · {{ availableUnits(part) }} disponíveis</option>}</select></label><div class="opening-form-grid"><label>Quantidade<input type="number" min="1" max="1000" [value]="stockPartForm.controls.quantity.value" (input)="setStockQuantity($event)" /></label><label>Valor unitário (R$)<input type="number" min="0" step="0.01" [value]="stockPartForm.controls.price.value" (input)="stockPartForm.controls.price.setValue(searchInput($event))" /></label></div><label>Fornecedor da peça <small>(opcional)</small><input maxlength="150" [value]="stockPartForm.controls.supplier.value" (input)="stockPartForm.controls.supplier.setValue(searchInput($event))" placeholder="Nome do fornecedor" /></label><button type="button" class="primary" [disabled]="!stockPartForm.controls.partId.value" (click)="addStockPart()">Adicionar peça</button></div>
+                  }
+                  @if (showManualPartForm()) {
+                    <div class="opening-item-form"><label>Descrição da peça<input maxlength="150" [value]="manualPartName()" (input)="manualPartName.set(searchInput($event))" placeholder="Ex.: Película, conector de carga" /></label><div class="opening-form-grid"><label>Quantidade<input type="number" min="1" max="1000" [value]="manualPartQuantity()" (input)="manualPartQuantity.set(numberInput($event))" /></label><label>Valor unitário (R$)<input type="number" min="0" step="0.01" [value]="manualPartPrice()" (input)="manualPartPrice.set(searchInput($event))" /></label></div><label>Fornecedor da peça <small>(opcional)</small><input maxlength="150" [value]="manualPartSupplier()" (input)="manualPartSupplier.set(searchInput($event))" placeholder="Nome do fornecedor" /></label><button type="button" class="primary" [disabled]="manualPartName().trim().length < 2" (click)="addManualPart()">Adicionar peça avulsa</button></div>
+                  }
+                  @if (openingItems().length) {
+                    <div class="opening-selected-items" aria-label="Itens selecionados">
+                      @for (item of openingItems(); track $index) {<div class="opening-selected-item"><span><strong>{{ item.description }}</strong><small>{{ item.item_type === 'service' ? 'Serviço' : item.item_type === 'part' ? 'Peça do estoque · ' + (item.supplier || 'fornecedor não informado') : 'Peça avulsa · ' + (item.supplier || 'fornecedor não informado') }}</small></span><strong>{{ openingMoney(item.unit_price_cents * item.quantity) }}</strong><button type="button" [attr.aria-label]="'Remover ' + item.description" (click)="removeOpeningItem($index)"><i class="bi bi-trash" aria-hidden="true"></i></button></div>}
+                    </div>
+                    <div class="opening-total"><span>Total estimado</span><strong>{{ openingMoney(openingTotalCents()) }}</strong></div>
+                  }
+                </article>
+                <label class="opening-payment-toggle"><span><i class="bi bi-wallet2" aria-hidden="true"></i><strong>Pagamento ao abrir</strong> <small>(opcional)</small></span><input type="checkbox" [checked]="openingPaymentEnabled()" [disabled]="!canRegisterOpeningPayment()" (change)="toggleOpeningPayment($event)" /></label>
+                @if (openingPaymentEnabled()) {<article class="opening-card opening-payment-form"><label>Sinal recebido (R$)<input type="number" min="0.01" step="0.01" [value]="openingPaymentAmount()" (input)="openingPaymentAmount.set(searchInput($event))" /></label><label>Forma de pagamento<select [value]="openingPaymentMethod()" (change)="openingPaymentMethod.set(searchInput($event))"><option value="">Selecione</option><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="debit">Cartão de débito</option><option value="credit">Cartão de crédito</option><option value="transfer">Transferência</option><option value="other">Outra</option></select></label><small>O sinal não pode exceder o total estimado da OS.</small></article>}
+                <article class="opening-card opening-responsibles"><h4><i class="bi bi-people" aria-hidden="true"></i> Responsáveis</h4><label>Recebido por<select [value]="receivedBy()" (change)="receivedBy.set(searchInput($event))">@for (member of intakeMembers(); track member.user_id) {<option [value]="member.user_id">{{ member.display_name }} · {{ roleLabel(member.role) }}</option>}</select></label><label>Executor do reparo <small>(opcional)</small><select [value]="assignedTo()" (change)="assignedTo.set(searchInput($event) || null)"><option value="">Sem responsável</option>@for (person of assignableMembers(); track person.user_id) {<option [value]="person.user_id">{{ person.display_name }}</option>}</select></label></article>
+                @if (serviceStepError()) { <p class="client-step-error" role="alert">{{ serviceStepError() }}</p> }
+              </section>
+            } @else if (orderSecurityStep()) {
               <section class="device-security-step" aria-labelledby="device-security-title">
                 <div class="step-intro"><h3 id="device-security-title">Segurança do dispositivo</h3><p>Informe a senha para que o técnico possa testar todas as funções. Caso não tenha, deixe em branco.</p></div>
                 <article class="security-card">
@@ -269,7 +309,10 @@ import {
             @if (!orderDetailsStep()) {
               @if (orderSecurityStep()) {
                 <button class="secondary back-button" type="button" (click)="orderSecurityStep.set(false)"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="!canContinueSecurity()" (click)="orderDetailsStep.set(true)">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button class="primary continue-button" type="button" [disabled]="!canContinueSecurity()" (click)="continueToOpeningServices()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+              } @else if (orderServicesStep()) {
+                <button class="secondary back-button" type="button" (click)="orderServicesStep.set(false); orderSecurityStep.set(true)"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
+                <button class="primary continue-button" type="button" [disabled]="!canContinueServices()" (click)="orderDetailsStep.set(true)">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               } @else if (clientStepMode() === 'select') {
                 <button class="primary continue-button" type="button" [disabled]="!form.controls.clientId.value || deviceLoading()" (click)="continueClientStep()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               } @else if (clientStepMode() === 'new-client') {
@@ -280,7 +323,7 @@ import {
                 <button class="primary continue-button" type="button" [disabled]="deviceLoading() || clientSaving() || (!selectedDeviceId() && (!showNewDevice() || newDeviceModel().trim().length < 2))" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               }
             } @else {
-              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false); orderSecurityStep.set(true)">
+              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false); orderServicesStep.set(true)">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
               </button>
               <button class="primary" type="submit" [disabled]="form.invalid || saving() || loading()">
@@ -831,6 +874,7 @@ export class ServiceOrdersPage {
   readonly auth = inject(Auth);
   private readonly clientsService = inject(Clients);
   private readonly ordersService = inject(ServiceOrders);
+  private readonly stockService = inject(Stock);
   private readonly route = inject(ActivatedRoute);
   private loadVersion = 0;
   private readonly orderDialog = viewChild.required<ElementRef<HTMLDialogElement>>('orderDialog');
@@ -1146,6 +1190,45 @@ export class ServiceOrdersPage {
   readonly clients = signal<Client[]>([]);
   readonly orders = signal<ServiceOrder[]>([]);
   readonly assignees = signal<OrderAssignee[]>([]);
+  readonly intakeMembers = signal<OrderIntakeMember[]>([]);
+  readonly serviceCatalog = signal<ServiceCatalogItem[]>([]);
+  readonly stockParts = signal<StockPart[]>([]);
+  readonly catalogLoading = signal(false);
+  readonly catalogSaving = signal(false);
+  readonly serviceSearch = signal('');
+  readonly selectedServiceIds = signal<string[]>([]);
+  readonly openingItems = signal<OpeningOrderItem[]>([]);
+  readonly showNewCatalogService = signal(false);
+  readonly showStockPartForm = signal(false);
+  readonly showManualPartForm = signal(false);
+  readonly manualPartName = signal('');
+  readonly manualPartQuantity = signal(1);
+  readonly manualPartPrice = signal('');
+  readonly manualPartSupplier = signal('');
+  readonly serviceStepError = signal('');
+  readonly receivedBy = signal('');
+  readonly assignedTo = signal<string | null>(null);
+  readonly openingPaymentEnabled = signal(false);
+  readonly openingPaymentAmount = signal('');
+  readonly openingPaymentMethod = signal('');
+  readonly availableUnits = availableUnits;
+  readonly assignableMembers = computed(() => this.assignees().filter((person) => person.assignable));
+  readonly filteredServiceCatalog = computed(() => {
+    const term = this.serviceSearch().trim().toLocaleLowerCase('pt-BR');
+    return this.serviceCatalog().filter((item) => !term || item.name.toLocaleLowerCase('pt-BR').includes(term));
+  });
+  readonly openingTotalCents = computed(() => this.openingItems().reduce((total, item) => total + item.unit_price_cents * item.quantity, 0));
+  readonly canRegisterOpeningPayment = computed(() => ['owner', 'admin', 'employee'].includes(this.auth.activeMembership()?.role ?? ''));
+  readonly newCatalogServiceForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)] }),
+    price: new FormControl('0.00', { nonNullable: true, validators: [Validators.required, Validators.min(0), Validators.max(50000000000)] }),
+  });
+  readonly stockPartForm = new FormGroup({
+    partId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    quantity: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.max(1000)] }),
+    price: new FormControl('0.00', { nonNullable: true, validators: [Validators.required, Validators.min(0), Validators.max(100000000)] }),
+    supplier: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
+  });
   readonly assigneeFilter = signal('');
   readonly overdueOnly = signal(false);
   readonly filtersOpen = signal(false);
@@ -1310,6 +1393,7 @@ export class ServiceOrdersPage {
   readonly clientSearch = signal('');
   readonly orderDetailsStep = signal(false);
   readonly orderSecurityStep = signal(false);
+  readonly orderServicesStep = signal(false);
   readonly showUnlockSecret = signal(false);
   readonly patternPoints = signal<number[]>([]);
   readonly patternCells = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -1446,9 +1530,168 @@ export class ServiceOrdersPage {
     this.message.set('');
     this.orderDetailsStep.set(false);
     this.orderSecurityStep.set(false);
+    this.resetOpeningDetails();
     this.clientStepMode.set('select');
     const dialog = this.orderDialog().nativeElement;
     if (!dialog.open) dialog.showModal();
+    const company = this.auth.activeCompanyId();
+    if (company) void this.loadOpeningOptions(company);
+  }
+
+  async loadOpeningOptions(company: string): Promise<void> {
+    this.catalogLoading.set(true);
+    this.serviceStepError.set('');
+    try {
+      const [catalog, members, parts] = await Promise.all([
+        this.ordersService.serviceCatalog(company),
+        this.ordersService.listIntakeMembers(company),
+        this.stockService.parts(company),
+      ]);
+      if (company !== this.auth.activeCompanyId()) return;
+      this.serviceCatalog.set(catalog);
+      this.intakeMembers.set(members);
+      this.stockParts.set(parts);
+      const currentUser = this.auth.user()?.id;
+      this.receivedBy.set(members.some((item) => item.user_id === currentUser) ? currentUser! : (members[0]?.user_id ?? ''));
+    } catch (error) {
+      this.serviceStepError.set(error instanceof Error ? error.message : 'Não foi possível carregar os serviços e a equipe.');
+    } finally {
+      this.catalogLoading.set(false);
+    }
+  }
+
+  continueToOpeningServices(): void {
+    this.orderSecurityStep.set(false);
+    this.orderServicesStep.set(true);
+    this.serviceStepError.set('');
+  }
+
+  toggleCatalogService(service: ServiceCatalogItem): void {
+    const wasSelected = this.selectedServiceIds().includes(service.id);
+    if (wasSelected) {
+      this.selectedServiceIds.update((items) => items.filter((id) => id !== service.id));
+      this.openingItems.update((items) => items.filter((item) => item.catalog_service_id !== service.id));
+      return;
+    }
+    this.selectedServiceIds.update((items) => [...items, service.id]);
+    this.openingItems.update((items) => [...items, {
+      item_type: 'service', catalog_service_id: service.id, part_id: null, description: service.name,
+      quantity: 1, unit_price_cents: service.price_cents, supplier: null,
+    }]);
+  }
+
+  async saveCatalogService(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const { name, price } = this.newCatalogServiceForm.getRawValue();
+    const priceCents = Math.round(Number(price) * 100);
+    if (!company || this.newCatalogServiceForm.invalid || !Number.isSafeInteger(priceCents) || this.catalogSaving()) return;
+    this.catalogSaving.set(true);
+    this.serviceStepError.set('');
+    try {
+      const service = await this.ordersService.saveCatalogService(company, name.trim(), priceCents);
+      this.serviceCatalog.update((items) => [...items, service].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      this.toggleCatalogService(service);
+      this.newCatalogServiceForm.reset({ name: '', price: '0.00' });
+      this.showNewCatalogService.set(false);
+    } catch (error) {
+      this.serviceStepError.set(error instanceof Error ? error.message : 'Não foi possível cadastrar o serviço.');
+    } finally {
+      this.catalogSaving.set(false);
+    }
+  }
+
+  toggleStockPartForm(): void {
+    this.showStockPartForm.update((visible) => !visible);
+    if (this.showStockPartForm()) this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
+  }
+
+  toggleManualPartForm(): void { this.showManualPartForm.update((visible) => !visible); }
+
+  selectStockPart(event: Event): void {
+    const partId = (event.target as HTMLSelectElement).value;
+    this.stockPartForm.controls.partId.setValue(partId);
+    const part = this.stockParts().find((item) => item.id === partId);
+    if (part) this.stockPartForm.controls.price.setValue('0.00');
+  }
+
+  setStockQuantity(event: Event): void {
+    const quantity = Number((event.target as HTMLInputElement).value);
+    this.stockPartForm.controls.quantity.setValue(Number.isFinite(quantity) ? quantity : 0);
+  }
+
+  addStockPart(): void {
+    const row = this.stockPartForm.getRawValue();
+    const part = this.stockParts().find((item) => item.id === row.partId);
+    const price = Math.round(Number(row.price) * 100);
+    if (!part || this.stockPartForm.invalid || !Number.isSafeInteger(price) || price < 0 || this.availableUnits(part) < row.quantity) {
+      this.serviceStepError.set('Confira a peça, a quantidade e o valor informado.');
+      return;
+    }
+    this.openingItems.update((items) => [...items, {
+      item_type: 'part', catalog_service_id: null, part_id: part.id, description: part.name,
+      quantity: row.quantity, unit_price_cents: price, supplier: row.supplier.trim() || null,
+    }]);
+    this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
+    this.showStockPartForm.set(false);
+    this.serviceStepError.set('');
+  }
+
+  addManualPart(): void {
+    const description = this.manualPartName().trim();
+    const quantity = this.manualPartQuantity();
+    const price = Math.round(Number(this.manualPartPrice() || 0) * 100);
+    if (description.length < 2 || description.length > 150 || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000 || !Number.isSafeInteger(price) || price < 0) {
+      this.serviceStepError.set('Confira a descrição, a quantidade e o valor da peça avulsa.');
+      return;
+    }
+    this.openingItems.update((items) => [...items, {
+      item_type: 'part_manual', catalog_service_id: null, part_id: null, description, quantity,
+      unit_price_cents: price, supplier: this.manualPartSupplier().trim() || null,
+    }]);
+    this.manualPartName.set(''); this.manualPartQuantity.set(1); this.manualPartPrice.set(''); this.manualPartSupplier.set('');
+    this.showManualPartForm.set(false); this.serviceStepError.set('');
+  }
+
+  removeOpeningItem(index: number): void {
+    const removed = this.openingItems()[index];
+    this.openingItems.update((items) => items.filter((_, itemIndex) => itemIndex !== index));
+    if (removed?.catalog_service_id) this.selectedServiceIds.update((items) => items.filter((id) => id !== removed.catalog_service_id));
+  }
+
+  toggleOpeningPayment(event: Event): void {
+    this.openingPaymentEnabled.set((event.target as HTMLInputElement).checked);
+    if (!this.openingPaymentEnabled()) { this.openingPaymentAmount.set(''); this.openingPaymentMethod.set(''); }
+  }
+
+  canContinueServices(): boolean {
+    if (this.catalogLoading() || !this.receivedBy() || !this.openingItems().length) return false;
+    if (!this.openingPaymentEnabled()) return true;
+    const cents = Math.round(Number(this.openingPaymentAmount()) * 100);
+    return this.canRegisterOpeningPayment() && Number.isSafeInteger(cents) && cents > 0 && cents <= this.openingTotalCents() && !!this.openingPaymentMethod();
+  }
+
+  openingMoney(cents: number): string {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+  }
+
+  roleLabel(role: OrderIntakeMember['role']): string {
+    return { owner: 'Proprietário', admin: 'Administrador', manager: 'Técnico', employee: 'Atendente' }[role];
+  }
+
+  numberInput(event: Event): number {
+    const value = Number((event.target as HTMLInputElement).value);
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  private resetOpeningDetails(): void {
+    this.orderServicesStep.set(false);
+    this.openingItems.set([]); this.selectedServiceIds.set([]);
+    this.showNewCatalogService.set(false); this.showStockPartForm.set(false); this.showManualPartForm.set(false);
+    this.serviceSearch.set(''); this.serviceStepError.set(''); this.assignedTo.set(null);
+    this.receivedBy.set(''); this.openingPaymentEnabled.set(false); this.openingPaymentAmount.set(''); this.openingPaymentMethod.set('');
+    this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
+    this.newCatalogServiceForm.reset({ name: '', price: '0.00' });
+    this.manualPartName.set(''); this.manualPartQuantity.set(1); this.manualPartPrice.set(''); this.manualPartSupplier.set('');
   }
 
   setUnlockType(type: 'password' | 'pattern'): void {
@@ -1494,6 +1737,7 @@ export class ServiceOrdersPage {
   resetOrderDialog(): void {
     this.orderSecurityStep.set(false);
     this.orderDetailsStep.set(false);
+    this.resetOpeningDetails();
     this.setUnlockType('password');
     this.form.controls.unlockSecret.setValue('');
   }
@@ -2016,7 +2260,7 @@ export class ServiceOrdersPage {
 
   async submit(): Promise<void> {
     const companyId = this.auth.activeCompanyId();
-    if (!companyId || this.form.invalid || this.saving() || this.loading()) {
+    if (!companyId || this.form.invalid || this.saving() || this.loading() || !this.canContinueServices()) {
       return;
     }
 
@@ -2047,6 +2291,13 @@ export class ServiceOrdersPage {
           unlockType: this.form.controls.unlockSecret.value ? this.form.controls.unlockType.value : null,
           unlockSecret: this.form.controls.unlockSecret.value || null,
         },
+        {
+          items: this.openingItems(),
+          receivedBy: this.receivedBy(),
+          assignedTo: this.assignedTo(),
+          initialPaymentCents: this.openingPaymentEnabled() ? Math.round(Number(this.openingPaymentAmount()) * 100) : 0,
+          initialPaymentMethod: this.openingPaymentEnabled() ? this.openingPaymentMethod() : null,
+        },
       );
       try {
         await this.ordersService.uploadPhotos(companyId, orderId, beforePhoto, afterPhoto);
@@ -2058,6 +2309,7 @@ export class ServiceOrdersPage {
       if (this.auth.activeCompanyId() !== companyId) return;
       this.form.reset({ clientId: '', problemDescription: '', internalNotes: '' });
       this.orderDetailsStep.set(false);
+      this.resetOpeningDetails();
       this.resetOrderDialog();
       this.clientSearch.set('');
       this.beforePhoto.set(null);
