@@ -73,7 +73,7 @@ test.describe('Lista de ordens responsiva', () => {
       if (request.method() === 'OPTIONS') {
         await route.fulfill({ status: 204, headers });
       } else if (url.includes('/rpc/is_platform_admin')) {
-        await route.fulfill({ json: false, headers });
+        await route.fulfill({ json: true, headers });
       } else if (url.includes('/rpc/list_order_assignees')) {
         await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/change_service_order_status')) {
@@ -128,6 +128,16 @@ test.describe('Lista de ordens responsiva', () => {
     expect(tabBounds[1].y).toBe(tabBounds[2].y);
     expect(tabBounds[0].right).toBeLessThanOrEqual(tabBounds[1].x + 1);
     expect(tabBounds[1].right).toBeLessThanOrEqual(tabBounds[2].x + 1);
+
+    const navRows = await page.evaluate(() => {
+      if (window.innerWidth >= 768) return null;
+      const links = Array.from(document.querySelectorAll<HTMLElement>('.sidebar nav .nav-link'));
+      return links.map((link) => Math.round(link.getBoundingClientRect().y));
+    });
+    if (navRows) {
+      expect(navRows).toHaveLength(6);
+      expect(new Set(navRows).size).toBe(1);
+    }
 
     await page.getByRole('button', { name: 'Próxima' }).click();
     await expect(page.getByText('Mostrando 51–53 de 53')).toBeVisible();

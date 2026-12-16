@@ -53,6 +53,10 @@ nav {
 nav.has-team {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+nav.has-stores {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.15rem;
+}
 .nav-link {
   flex-direction: column;
   justify-content: center;
@@ -62,6 +66,14 @@ nav.has-team {
   padding: 0.25rem;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
+}
+.sidebar nav .nav-link {
+  min-width: 0;
+  padding-inline: 0.05rem;
+}
+.nav-text {
+  white-space: nowrap;
+  font-size: 0.68rem;
 }
 .nav-link i {
   font-size: 1.125rem;

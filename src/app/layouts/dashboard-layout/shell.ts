@@ -9,9 +9,20 @@ import { Theme } from '../../core/services/theme';
     <div class="shell" [class.collapsed]="collapsed()">
       <aside id="navigation" class="sidebar">
         <a class="brand" routerLink="/dashboard" aria-label="Connect All System, painel inicial">
-          <img class="brand-logo" src="brand-logo.svg" width="190" height="46" style="width: 190px; height: auto; max-width: 100%;" alt="Connect All System" />
+          <img
+            class="brand-logo"
+            src="brand-logo.svg"
+            width="190"
+            height="46"
+            style="width: 190px; height: auto; max-width: 100%;"
+            alt="Connect All System"
+          />
         </a>
-        <nav aria-label="Menu principal" [class.has-team]="auth.canManageTeam()">
+        <nav
+          aria-label="Menu principal"
+          [class.has-team]="auth.canManageTeam()"
+          [class.has-stores]="auth.isPlatformAdmin()"
+        >
           <a
             class="nav-link"
             routerLink="/dashboard"
@@ -49,7 +60,13 @@ import { Theme } from '../../core/services/theme';
             <i class="bi bi-box-seam" aria-hidden="true"></i><span class="nav-text">Estoque</span>
           </a>
           @if (auth.isPlatformAdmin()) {
-            <a class="nav-link" routerLink="/gestao-lojas" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Gestão de lojas">
+            <a
+              class="nav-link"
+              routerLink="/gestao-lojas"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              aria-label="Gestão de lojas"
+            >
               <i class="bi bi-shop" aria-hidden="true"></i><span class="nav-text">Lojas</span>
             </a>
           }
