@@ -142,3 +142,4 @@
 - Adicionados testes Playwright de paginação, filtro de canceladas e responsividade com dados simulados.
 - Adicionado menu de status no cartão com transições válidas por perfil e confirmação de cancelamento com motivo.
 - Ajustada a navegação móvel para seis atalhos sem quebra de linha nem sobreposição do conteúdo.
+- Corrigida a posição do menu de status para caber no espaço livre acima ou abaixo do botão.

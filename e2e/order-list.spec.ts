@@ -165,6 +165,25 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(menu.getByRole('menuitemradio', { name: 'Pronta' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Cancelada' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Entregue' })).toHaveCount(0);
+    const menuBounds = await menu.evaluate((element) => {
+      const menu = element.getBoundingClientRect();
+      const sidebar = document.querySelector('.sidebar')!.getBoundingClientRect();
+      return {
+        top: menu.top,
+        bottom: menu.bottom,
+        left: menu.left,
+        right: menu.right,
+        sidebarTop: sidebar.top,
+        viewportWidth: document.documentElement.clientWidth,
+        viewportHeight: document.documentElement.clientHeight,
+      };
+    });
+    expect(menuBounds.top).toBeGreaterThanOrEqual(0);
+    expect(menuBounds.bottom).toBeLessThanOrEqual(
+      menuBounds.viewportWidth < 768 ? menuBounds.sidebarTop : menuBounds.viewportHeight,
+    );
+    expect(menuBounds.left).toBeGreaterThanOrEqual(0);
+    expect(menuBounds.right).toBeLessThanOrEqual(menuBounds.viewportWidth);
     await page.screenshot({ path: testInfo.outputPath('status-menu.png') });
 
     await menu.getByRole('menuitemradio', { name: 'Cancelada' }).click();

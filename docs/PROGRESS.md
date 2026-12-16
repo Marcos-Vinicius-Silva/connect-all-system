@@ -122,3 +122,5 @@ Redesenhada a lista de ordens com indicadores em grade no celular, abas Todas/Em
 Ação de status movida para um menu no cartão, com as transições permitidas para o perfil da loja. Cancelamentos solicitam e enviam o motivo pelo fluxo transacional existente. Teste Playwright cobre a visibilidade das transições, a validação do motivo e os dados enviados para a função RPC, em Chromium desktop e mobile.
 
 Corrigida a barra inferior para lojas com menu de Equipe e Gestão de lojas: seis atalhos agora cabem em uma única linha no celular, mantendo livre a área dos cartões. O teste móvel confirma a posição em linha dos seis itens.
+
+O menu de mudança de status agora se posiciona dentro da área livre da tela e respeita a barra inferior fixa. O teste Playwright valida os limites visíveis do menu em telas móveis.

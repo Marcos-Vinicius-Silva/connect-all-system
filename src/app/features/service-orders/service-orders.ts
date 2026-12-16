@@ -627,7 +627,8 @@ import {
           [disabled]="!canChangeOrderStatus(order) || statusSavingId() === order.id"
           [attr.aria-expanded]="statusMenuOrderId() === order.id"
           [attr.aria-label]="'Alterar status da OS ' + formatNumber(order.number)"
-          (click)="toggleStatusMenu(order)"
+          [attr.data-status-order]="order.id"
+          (click)="toggleStatusMenu(order, $event)"
         >
           <i [class]="'bi ' + statusIcon(order.status)" aria-hidden="true"></i>
           <span class="status-action-label">{{ statusLabel(order.status) }}</span>
@@ -638,6 +639,9 @@ import {
             class="status-menu"
             role="menu"
             [attr.aria-label]="'Status da OS ' + formatNumber(order.number)"
+            [style.top.px]="statusMenuPosition()?.top"
+            [style.left.px]="statusMenuPosition()?.left"
+            [style.max-height.px]="statusMenuPosition()?.maxHeight"
             (keydown.escape)="closeStatusMenu()"
           >
             @for (status of availableStatusOptions(order); track status) {
@@ -815,6 +819,7 @@ export class ServiceOrdersPage {
   readonly quickSaving = signal(false);
   readonly quickFeedback = signal<{ tone: 'error' | 'success'; text: string } | null>(null);
   readonly statusMenuOrderId = signal<string | null>(null);
+  readonly statusMenuPosition = signal<{ top: number; left: number; maxHeight: number } | null>(null);
   readonly statusSavingId = signal<string | null>(null);
   readonly statusError = signal('');
   readonly cancelingOrderId = signal<string | null>(null);
@@ -958,16 +963,19 @@ export class ServiceOrdersPage {
     return icons[status];
   }
 
-  toggleStatusMenu(order: ServiceOrder): void {
+  toggleStatusMenu(order: ServiceOrder, event: Event): void {
     if (!this.canChangeOrderStatus(order) || this.statusSavingId()) return;
     if (this.statusMenuOrderId() === order.id) {
       this.closeStatusMenu();
       return;
     }
+    const trigger = event.currentTarget;
+    if (!(trigger instanceof HTMLElement)) return;
     this.statusMenuOrderId.set(order.id);
     this.statusError.set('');
     this.cancelingOrderId.set(null);
     this.cancelReason.set('');
+    this.positionStatusMenu(order, trigger);
   }
 
   selectOrderStatus(order: ServiceOrder, status: ServiceOrderStatus): void {
@@ -976,6 +984,10 @@ export class ServiceOrdersPage {
       this.cancelingOrderId.set(order.id);
       this.cancelReason.set('');
       this.statusError.set('');
+      const trigger = this.document.querySelector<HTMLElement>(
+        `[data-status-order="${order.id}"]`,
+      );
+      if (trigger) this.positionStatusMenu(order, trigger, true);
       return;
     }
     void this.saveOrderStatus(order, status, '');
@@ -1013,9 +1025,34 @@ export class ServiceOrdersPage {
 
   closeStatusMenu(): void {
     this.statusMenuOrderId.set(null);
+    this.statusMenuPosition.set(null);
     this.cancelingOrderId.set(null);
     this.cancelReason.set('');
     this.statusError.set('');
+  }
+
+  private positionStatusMenu(order: ServiceOrder, trigger: HTMLElement, expanded = false): void {
+    const viewportWidth = this.document.defaultView?.innerWidth ?? 360;
+    const viewportHeight = this.document.defaultView?.innerHeight ?? 640;
+    const bounds = trigger.getBoundingClientRect();
+    const width = Math.min(272, viewportWidth - 32);
+    const left = Math.max(8, Math.min(viewportWidth - width - 8, bounds.right - width));
+    const desiredHeight = Math.min(
+      viewportHeight * 0.6,
+      this.availableStatusOptions(order).length * 46 + (expanded ? 154 : 16),
+    );
+    const sidebar = this.document.querySelector<HTMLElement>('.sidebar')?.getBoundingClientRect();
+    const menuRight = left + width;
+    const overlapsSidebar = !!sidebar && left < sidebar.right && menuRight > sidebar.left;
+    const lowerBoundary = overlapsSidebar ? sidebar.top : viewportHeight;
+    const roomBelow = Math.max(0, lowerBoundary - bounds.bottom - 8);
+    const roomAbove = Math.max(0, bounds.top - 8);
+    const opensAbove = roomBelow < desiredHeight && roomAbove > roomBelow;
+    const maxHeight = Math.max(80, Math.min(desiredHeight, opensAbove ? roomAbove : roomBelow));
+    const top = opensAbove
+      ? Math.max(8, bounds.top - maxHeight - 8)
+      : Math.min(lowerBoundary - maxHeight - 8, bounds.bottom + 8);
+    this.statusMenuPosition.set({ top, left, maxHeight });
   }
 
   resetQuickActions(): void {

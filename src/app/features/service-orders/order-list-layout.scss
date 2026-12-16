@@ -400,10 +400,8 @@
 }
 
 .status-menu {
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + 0.4rem);
-  right: 0;
+  position: fixed;
+  z-index: 20;
   display: grid;
   gap: 0.2rem;
   width: min(17rem, calc(100vw - 2.5rem));
