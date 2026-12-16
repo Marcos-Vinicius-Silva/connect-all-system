@@ -159,7 +159,7 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                   <dt>E-mail</dt>
                   <dd>{{ item.email ?? 'Não informado' }}</dd>
                 </dl>
-                @if (item.created_by === auth.user()?.id) {
+                @if (canEditClient(item)) {
                   <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
                     <i class="bi bi-pencil" aria-hidden="true"></i> Editar cliente
                   </button>
@@ -204,7 +204,7 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                     <td>{{ item.email ?? 'Não informado' }}</td>
                     <td>
                       <div class="client-actions">
-                        @if (item.created_by === auth.user()?.id) {
+                        @if (canEditClient(item)) {
                           <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
                             <i class="bi bi-pencil" aria-hidden="true"></i> Editar
                           </button>
@@ -243,6 +243,7 @@ export class ClientsPage {
   readonly search = signal('');
   readonly clients = signal<Client[]>([]);
   readonly editingClientId = signal<string | null>(null);
+  readonly isOwner = computed(() => this.auth.activeMembership()?.role === 'owner');
   private readonly clientDialog = viewChild.required<ElementRef<HTMLDialogElement>>('clientDialog');
 
   readonly filteredClients = computed(() => {
@@ -308,7 +309,7 @@ export class ClientsPage {
   }
 
   openEditClient(item: Client, dialog: HTMLDialogElement): void {
-    if (item.created_by !== this.auth.user()?.id) return;
+    if (!this.canEditClient(item)) return;
     this.message.set('');
     this.error.set(false);
     this.editingClientId.set(item.id);
@@ -320,6 +321,10 @@ export class ClientsPage {
       email: item.email ?? '',
     });
     dialog.showModal();
+  }
+
+  canEditClient(item: Client): boolean {
+    return this.isOwner() || item.created_by === this.auth.user()?.id;
   }
 
   resetClientForm(): void {

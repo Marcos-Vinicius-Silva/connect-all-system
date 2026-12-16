@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Edição de clientes pelo proprietário
+
+- Proprietários podem editar todos os clientes da própria loja na lista e nos fluxos de OS.
+- Incluída validação no banco para permitir a atualização por RPC, preservando o limite da empresa e a regra atual para quem cadastrou o cliente.
+- Adicionado cenário Playwright para edição de cliente de outro membro.
+- Corrigida a rolagem da etapa de edição de cliente para manter todos os campos acima dos botões do rodapé.
+
 ## Status e layout da abertura de OS
 
 - Corrigidos os cartões de cliente que empilhavam avatar e dados e cortavam a lista no modal móvel.

@@ -117,7 +117,7 @@ dialog.form-dialog:has(.order-form) .order-form {
   height: 100%;
   max-height: 100%;
   padding: 0;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   border: 0;
   border-radius: 0;
@@ -137,7 +137,7 @@ dialog.form-dialog:has(.order-form) .form-heading {
 .form-title > i { flex: none; color: var(--accent); font-size: 1.6rem; }
 dialog.form-dialog:has(.order-form) .form-heading h2 { margin: 0; font-size: 1.3rem; line-height: 1.35; }
 dialog.form-dialog:has(.order-form) .form-heading .icon-button { order: -1; }
-.client-step, .order-details-step, .device-security-step, .opening-services-step { flex: 1 1 auto; min-height: 0; padding: 1.25rem; background: var(--background); }
+.client-step, .order-details-step, .device-security-step, .opening-services-step { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 1rem 1.5rem; padding: 1.25rem; background: var(--background); }
 .step-intro { margin: 0.75rem 0 1.5rem; text-align: center; }
 .step-intro h3 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.2; }
 .step-intro p { margin: 0.5rem 0 0; color: var(--muted); font-size: 1rem; }

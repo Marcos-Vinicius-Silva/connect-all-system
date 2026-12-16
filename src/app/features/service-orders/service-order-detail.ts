@@ -747,7 +747,7 @@ export class ServiceOrderDetail {
   }
 
   openClientEditor(customer: NonNullable<ServiceOrder['clients']>): void {
-    if (customer.created_by !== this.auth.user()?.id || this.clientEditSaving()) return;
+    if (!this.canEditOrderClient() || this.clientEditSaving()) return;
     this.clientEditError.set('');
     this.clientEditForm.reset({
       name: customer.name,
@@ -769,7 +769,7 @@ export class ServiceOrderDetail {
     const order = this.details()?.order;
     const clientId = customer.id;
     const { name, phone, personType, document, email } = this.clientEditForm.getRawValue();
-    if (!company || !order || customer.created_by !== this.auth.user()?.id || this.clientEditForm.invalid || this.clientEditSaving()) return;
+    if (!company || !order || !this.canEditOrderClient() || this.clientEditForm.invalid || this.clientEditSaving()) return;
 
     this.clientEditSaving.set(true);
     this.clientEditError.set('');
@@ -817,7 +817,10 @@ export class ServiceOrderDetail {
 
   readonly canEditOrderClient = computed(() => {
     const client = this.details()?.order.clients;
-    return !!client && client.created_by === this.auth.user()?.id;
+    return !!client && (
+      this.auth.activeMembership()?.role === 'owner' ||
+      client.created_by === this.auth.user()?.id
+    );
   });
 
   constructor() {

@@ -213,7 +213,7 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                             </span>
                             @if (form.controls.clientId.value === item.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
                           </button>
-                          @if (item.created_by === auth.user()?.id) {
+                          @if (canEditClient(item)) {
                             <button type="button" class="client-edit-button" [attr.aria-label]="'Editar cliente ' + item.name" (click)="editClientForOrder(item)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                           }
                         </div>
@@ -1774,7 +1774,7 @@ export class ServiceOrdersPage {
   }
 
   editClientForOrder(client: Client): void {
-    if (client.created_by !== this.auth.user()?.id || this.clientSaving()) return;
+    if (!this.canEditClient(client) || this.clientSaving()) return;
     this.editingClientId.set(client.id);
     this.newClientForm.reset({
       name: client.name,
@@ -1785,6 +1785,10 @@ export class ServiceOrdersPage {
     });
     this.clientStepError.set('');
     this.clientStepMode.set('edit-client');
+  }
+
+  canEditClient(client: Client): boolean {
+    return this.auth.activeMembership()?.role === 'owner' || client.created_by === this.auth.user()?.id;
   }
 
   async continueClientStep(): Promise<void> {

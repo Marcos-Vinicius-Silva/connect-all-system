@@ -1,5 +1,9 @@
 # Progresso
 
+## Edição de clientes pelo proprietário
+
+O proprietário da loja pode editar qualquer cliente da empresa na lista, durante a abertura da OS e nos detalhes da OS. Os demais usuários seguem limitados aos clientes que cadastraram. A autorização é validada pelo RPC no Supabase e pela interface. O conteúdo da etapa de edição ganhou sua própria rolagem para não ficar coberto pelo rodapé. Migration `202612160006_allow_owner_client_updates.sql` criada; falta aplicar no projeto remoto.
+
 ## Status e cartões de cliente
 
 Corrigido o layout dos clientes no modal de nova OS: avatar e dados ficam lado a lado e a lista tem rolagem maior. Na lista e no menu de mudança de status, “Em reparo” aparece como “Em serviço” e “Pronta” como “Concluído”. “Pago” é um status disponível apenas com saldo zerado, validado no servidor; estorno ou mudança do total reabre a OS como Concluído. O status Pago aparece nos filtros e na fila de retirada. Migrations `202612160003_add_paid_service_order_status.sql` e `202612160004_add_paid_service_order_transitions.sql` aplicadas ao Supabase. Build, lint, 13 testes unitários e 16 cenários Playwright em Chromium desktop/mobile passaram.
