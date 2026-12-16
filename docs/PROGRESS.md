@@ -2,7 +2,7 @@
 
 ## Edição de clientes pelo proprietário
 
-O proprietário da loja pode editar qualquer cliente da empresa na lista, durante a abertura da OS e nos detalhes da OS. Os demais usuários seguem limitados aos clientes que cadastraram. A autorização é validada pelo RPC no Supabase e pela interface. O conteúdo da etapa de edição ganhou sua própria rolagem para não ficar coberto pelo rodapé. Migration `202612160006_allow_owner_client_updates.sql` criada; falta aplicar no projeto remoto.
+O proprietário da loja pode editar qualquer cliente da empresa na lista, durante a abertura da OS e nos detalhes da OS. Os demais usuários seguem limitados aos clientes que cadastraram. A autorização é validada pelo RPC no Supabase e pela interface. O conteúdo da etapa de edição ganhou sua própria rolagem para não ficar coberto pelo rodapé. Migration `202612160006_allow_owner_client_updates.sql` aplicada no projeto Supabase Connect All System em 16/12/2026 e registrada remotamente como `20261216221138` (`allow_owner_client_updates`). Foi conferido que o RPC está disponível a usuários autenticados e negado a `anon`.
 
 ## Status e cartões de cliente
 
