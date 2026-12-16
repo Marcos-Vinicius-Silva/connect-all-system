@@ -133,4 +133,5 @@
 ## Validação automatizada
 
 - Adicionado cenário Playwright para a rota pública de aceite com token inválido, cobrindo desktop e celular.
+- Adicionado cenário Playwright de confirmação de aceite de entrada com respostas simuladas, cobrindo desktop e celular.
 - Atualizados testes de rota para o fluxo atual de seleção de unidade; suíte unitária passou com 13 testes.

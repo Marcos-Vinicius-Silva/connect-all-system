@@ -51,4 +51,66 @@ test.describe('Acesso público e responsividade', () => {
     await expect(page.getByText(/Link de confirmação indisponível/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
   });
+
+  test('exibe e confirma um aceite de entrada com dados simulados', async ({ page }) => {
+    const token = '11111111-1111-4111-8111-111111111111';
+    const acceptance = {
+      company_name: 'Connect Loja de Teste',
+      order_number: 42,
+      stage: 'intake',
+      device_model: 'Celular de teste',
+      accessories: 'Carregador',
+      checks: { power: 'ok', screen: 'fault', charging: 'ok' },
+      terms: 'Confirmo os dados simulados do aparelho e os testes de entrada.',
+      confirmed_at: null,
+      is_open: true,
+    };
+    let confirmationRequest: Record<string, unknown> | null = null;
+    const corsHeaders = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info',
+    };
+
+    await page.route('**/rest/v1/rpc/**', async (route) => {
+      const request = route.request();
+      const url = request.url();
+
+      if (request.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: corsHeaders });
+      } else if (url.endsWith('/read_public_order_acceptance')) {
+        await route.fulfill({ json: [acceptance], headers: corsHeaders });
+      } else if (url.endsWith('/confirm_order_acceptance')) {
+        confirmationRequest = request.postDataJSON() as Record<string, unknown>;
+        acceptance.confirmed_at = '2026-12-16T12:00:00Z';
+        acceptance.is_open = false;
+        await route.fulfill({ status: 204, headers: corsHeaders });
+      } else {
+        await route.fulfill({ status: 404, headers: corsHeaders });
+      }
+    });
+
+    await page.goto(`/aceite#${token}`);
+
+    await expect(page.getByRole('heading', { name: 'Aceite de entrada' })).toBeVisible();
+    await expect(page.getByText('Connect Loja de Teste · OS 00042')).toBeVisible();
+    await expect(page.getByText('Celular de teste')).toBeVisible();
+    await expect(page.getByText('Carregador')).toBeVisible();
+    await expect(page.getByText('Tela e toque · Com falha')).toBeVisible();
+
+    const confirmButton = page.getByRole('button', { name: 'Confirmar', exact: true });
+    await expect(confirmButton).toBeDisabled();
+    await page.getByLabel('Nome completo').fill('Cliente de Teste');
+    await expect(confirmButton).toBeDisabled();
+    await page.getByRole('checkbox').check();
+    await expect(confirmButton).toBeEnabled();
+    await confirmButton.click();
+
+    await expect(page.getByText('Confirmação registrada')).toBeVisible();
+    expect(confirmationRequest).toMatchObject({
+      link_token: token,
+      signer: 'Cliente de Teste',
+      agreed: true,
+    });
+  });
 });

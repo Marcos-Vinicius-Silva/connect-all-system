@@ -111,4 +111,6 @@ Atualizada a marca Connect All System com logotipo vetorial em SVG no menu later
 
 Incluído cenário Playwright para link público de aceite com token inválido, em desktop e celular; confirma mensagem de indisponibilidade e ausência do botão de confirmação.
 
+Adicionado cenário Playwright com respostas simuladas para aceite válido de entrada: verifica os dados preservados, a exigência de nome e aceite expresso e a confirmação registrada após o envio. Passou em Chromium desktop e mobile.
+
 Os testes unitários de rota foram atualizados para refletir a seleção obrigatória de unidade antes do login. Validação local: 13 testes unitários passaram; Playwright passou em desktop e mobile para os fluxos públicos. Os cenários autenticados dependem de credenciais E2E configuradas.
