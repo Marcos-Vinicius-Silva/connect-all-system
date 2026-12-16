@@ -5,16 +5,23 @@ import { routes } from './app.routes';
 import { OrderTracking } from './core/services/order-tracking';
 import { AlertStack } from './shared/alert-stack';
 
-describe('Rotas da Etapa 2', () => {
+describe('Rotas públicas e proteção de acesso', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
 
-  it('protege o painel inicial sem uma sessão', async () => {
+  it('abre a seleção de unidade na rota inicial', async () => {
     const harness = await RouterTestingHarness.create('/');
-    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('Selecione sua unidade');
   });
 
-  it('exibe o formulário de login habilitado', async () => {
+  it('exige uma unidade selecionada antes de exibir o login', async () => {
     const harness = await RouterTestingHarness.create('/login');
+    expect(harness.routeNativeElement?.textContent).toContain('Selecione sua unidade');
+  });
+
+  it('exibe o login quando a unidade está selecionada', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/login?loja=e2e-test&nome=Unidade%20de%20teste',
+    );
     expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('input[type=password]')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('form button')?.textContent).toContain(
@@ -22,19 +29,19 @@ describe('Rotas da Etapa 2', () => {
     );
   });
 
-  it('protege a página de clientes sem uma sessão', async () => {
+  it('redireciona clientes para a seleção de unidade sem sessão', async () => {
     const harness = await RouterTestingHarness.create('/clientes');
-    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('Selecione sua unidade');
   });
 
-  it('protege a página de ordens sem uma sessão', async () => {
+  it('redireciona ordens para a seleção de unidade sem sessão', async () => {
     const harness = await RouterTestingHarness.create('/ordens');
-    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('Selecione sua unidade');
   });
 
-  it('protege o cadastro da primeira empresa sem uma sessão', async () => {
+  it('redireciona a rota antiga de cadastro para a seleção de unidade', async () => {
     const harness = await RouterTestingHarness.create('/criar-empresa');
-    expect(harness.routeNativeElement?.querySelector('input[type=email]')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('Selecione sua unidade');
   });
 });
 

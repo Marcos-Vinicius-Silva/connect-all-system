@@ -10,7 +10,10 @@ test.describe('Acesso público e responsividade', () => {
     await expect(page.getByAltText('Connect All System')).toBeVisible();
     await expect(page.locator('body')).not.toBeEmpty();
 
-    expect(pageErrors, 'A aplicação não deve lançar erros JavaScript durante a inicialização').toEqual([]);
+    expect(
+      pageErrors,
+      'A aplicação não deve lançar erros JavaScript durante a inicialização',
+    ).toEqual([]);
   });
 
   test('renderiza os campos de login e permite alternar o tema', async ({ page }) => {
@@ -40,5 +43,12 @@ test.describe('Acesso público e responsividade', () => {
       dimensions.content,
       `A página excedeu a largura da tela: conteúdo=${dimensions.content}px, viewport=${dimensions.viewport}px`,
     ).toBeLessThanOrEqual(dimensions.viewport + 1);
+  });
+  test('mostra aviso para link público de aceite inválido', async ({ page }) => {
+    await page.goto('/aceite#token-invalido');
+
+    await expect(page.getByRole('heading', { name: 'Confirmação da OS' })).toBeVisible();
+    await expect(page.getByText(/Link de confirmação indisponível/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
   });
 });

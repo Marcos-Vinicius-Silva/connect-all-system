@@ -93,19 +93,22 @@ O fluxo foi ampliado com cadastro rápido de cliente (somente o nome obrigatóri
 
 Proprietários e administradores podem abrir a auditoria de OS, escolher períodos rápidos ou datas personalizadas, incluir todas as OS do período ou aplicar a seleção corrente da lista, agrupar por status e/ou responsável e exportar CSV ou imprimir/salvar em PDF. A consulta percorre as páginas do período e omite telefone, documento, observações internas e anexos.
 
-
 ## Ambientes das quatro unidades
 
 Criada a seleção de unidade antes do login, com os ambientes Connect Paulista, Connect Indaiatuba, Connect Centro Monte Mor e Connect Hortolândia. A autenticação continua no Supabase Auth; o texto de identificação do provedor foi removido da tela. O login valida o vínculo do usuário com a unidade selecionada e bloqueia contas sem vínculo. A migration `202612150002_add_store_environment_selector.sql` foi aplicada ao projeto Connect All System. As duas empresas existentes foram reaproveitadas, preservando seus registros e vínculos; as duas novas unidades foram criadas. A tabela de seleção tem RLS habilitado e leitura pública limitada aos nomes e identificadores das unidades. A consulta confirmou as quatro unidades e o isolamento dos dados permanece baseado nas políticas RLS por vínculo de empresa.
 
 A migration `202612150003_lock_company_creation_to_fixed_stores.sql` também foi aplicada: a criação de novas empresas fora das quatro unidades foi bloqueada pela API e a rota antiga de cadastro livre foi desativada. O acesso às lojas é concedido pelo fluxo de convite e vínculo da equipe.
 
-
 ## Administração central e convites por unidade
 
 A conta `marcos1998souza@hotmail.com` foi cadastrada como administradora central protegida no banco. Ela pode cadastrar e editar lojas e convidar usuários com os perfis Proprietário, Administrador, Técnico e Atendente. Proprietários e administradores locais continuam podendo convidar apenas Técnicos e Atendentes; não podem promover usuários a Proprietário ou Administrador nem administrar outras lojas. A migration `202612150004_platform_admin_and_store_management.sql` foi aplicada no Supabase e a consulta confirmou a conta central e os quatro vínculos de proprietário existentes. A tela Gestão de lojas foi adicionada ao painel, com cadastro e edição das unidades. A tela Equipe passou a oferecer os perfis superiores exclusivamente à conta central. Os convites seguem vinculados a uma loja específica e a aceitação confere o e-mail autenticado.
 
-
 ## Identidade visual
 
 Atualizada a marca Connect All System com logotipo vetorial em SVG no menu lateral, na tela de login e na seleção de unidades. Criado favicon SVG com o símbolo de smartphone, engrenagem e chave; o ícone anterior em PNG permanece como fallback.
+
+## Validação Playwright do aceite
+
+Incluído cenário Playwright para link público de aceite com token inválido, em desktop e celular; confirma mensagem de indisponibilidade e ausência do botão de confirmação.
+
+Os testes unitários de rota foram atualizados para refletir a seleção obrigatória de unidade antes do login. Validação local: 13 testes unitários passaram; Playwright passou em desktop e mobile para os fluxos públicos. Os cenários autenticados dependem de credenciais E2E configuradas.

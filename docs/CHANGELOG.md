@@ -105,7 +105,6 @@
 - Ampliado o fluxo de abertura da OS com cadastro rápido de cliente e aparelhos vinculados, conferência física, fotos e laudo final editável.
 - Tornados opcionais telefone, documento e e-mail no cadastro; migration criada para aparelhos, vínculo com OS e laudo final (pendente de aplicação no Supabase).
 
-
 ## Ambientes das unidades
 
 - Adicionada a tela de seleção das quatro unidades antes do login.
@@ -115,7 +114,6 @@
 - Migration aplicada no projeto Connect All System e consulta de verificação confirmou as quatro unidades.
 
 - Bloqueada a criação de novas empresas fora das quatro unidades provisionadas; novos acessos devem ser concedidos por convite da equipe.
-
 
 ## Administração central e controle de perfis
 
@@ -127,8 +125,12 @@
 - Convites para Proprietário também passaram a ser aceitos de forma controlada, sempre conferindo o e-mail da conta autenticada.
 - Migration `202612150004_platform_admin_and_store_management.sql` aplicada e verificada no Supabase.
 
-
 ## Identidade visual
 
 - Adicionado logotipo vetorial Connect All System às telas de acesso e navegação.
 - Substituído o ícone principal do navegador por favicon SVG, mantendo PNG como fallback.
+
+## Validação automatizada
+
+- Adicionado cenário Playwright para a rota pública de aceite com token inválido, cobrindo desktop e celular.
+- Atualizados testes de rota para o fluxo atual de seleção de unidade; suíte unitária passou com 13 testes.
