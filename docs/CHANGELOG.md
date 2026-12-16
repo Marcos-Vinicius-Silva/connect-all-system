@@ -140,3 +140,4 @@
 
 - Reorganizados filtros, abas e cartões da lista de OS para celular, com paginação de 50 registros e acesso ao quadro dentro dos filtros avançados.
 - Adicionados testes Playwright de paginação, filtro de canceladas e responsividade com dados simulados.
+- Adicionado menu de status no cartão com transições válidas por perfil e confirmação de cancelamento com motivo.

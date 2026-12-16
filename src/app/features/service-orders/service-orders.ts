@@ -33,6 +33,7 @@ import {
   IntakeCheck,
   IntakeChecks,
   intakeItems,
+  serviceOrderTransitions,
   serviceOrderStatusLabels,
 } from '../../core/services/service-orders';
 
@@ -554,7 +555,10 @@ import {
             </div>
             <div class="order-items">
               @for (order of pageOrders(); track order.id) {
-                <article class="order-item">
+                <article
+                  class="order-item"
+                  [class.status-menu-open]="statusMenuOrderId() === order.id"
+                >
                   <div class="order-card-meta">
                     <a class="order-number" [routerLink]="['./', order.id]" [state]="navigationState()"
                       >#{{ formatNumber(order.number) }}</a
@@ -583,7 +587,6 @@ import {
                       [title]="assigneeLabel(order)"
                       >{{ assigneeInitial(order) }}</span
                     >
-                    <ng-container [ngTemplateOutlet]="assignment" [ngTemplateOutletContext]="{ order }" />
                     <ng-container [ngTemplateOutlet]="statusAction" [ngTemplateOutletContext]="{ order }" />
                   </div>
                 </article>
@@ -617,16 +620,69 @@ import {
     </ng-template>
 
     <ng-template #statusAction let-order="order">
-      <button
-        type="button"
-        class="status-action"
-        (click)="openQuickActions(order)"
-        [attr.aria-label]="'Alterar status ou ações da OS ' + formatNumber(order.number)"
-      >
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        {{ statusLabel(order.status) }}
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-      </button>
+      <div class="status-menu-wrap">
+        <button
+          type="button"
+          class="status-action"
+          [disabled]="!canChangeOrderStatus(order) || statusSavingId() === order.id"
+          [attr.aria-expanded]="statusMenuOrderId() === order.id"
+          [attr.aria-label]="'Alterar status da OS ' + formatNumber(order.number)"
+          (click)="toggleStatusMenu(order)"
+        >
+          <i [class]="'bi ' + statusIcon(order.status)" aria-hidden="true"></i>
+          <span class="status-action-label">{{ statusLabel(order.status) }}</span>
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </button>
+        @if (statusMenuOrderId() === order.id) {
+          <div
+            class="status-menu"
+            role="menu"
+            [attr.aria-label]="'Status da OS ' + formatNumber(order.number)"
+            (keydown.escape)="closeStatusMenu()"
+          >
+            @for (status of availableStatusOptions(order); track status) {
+              <button
+                type="button"
+                role="menuitemradio"
+                class="status-menu-option"
+                [class.status-menu-current]="status === order.status"
+                [attr.aria-checked]="status === order.status"
+                [disabled]="status === order.status || statusSavingId() === order.id"
+                (click)="selectOrderStatus(order, status)"
+              >
+                <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
+                <span>{{ statusLabel(status) }}</span>
+                @if (status === order.status) {
+                  <i class="bi bi-check2" aria-hidden="true"></i>
+                }
+              </button>
+            }
+            @if (cancelingOrderId() === order.id) {
+              <div class="status-cancel-form">
+                <label [for]="'status-cancel-reason-' + order.id">Motivo do cancelamento</label>
+                <textarea
+                  [id]="'status-cancel-reason-' + order.id"
+                  rows="2"
+                  maxlength="2000"
+                  [value]="cancelReason()"
+                  (input)="cancelReason.set(searchInput($event))"
+                ></textarea>
+                <button
+                  type="button"
+                  class="status-cancel-confirm"
+                  [disabled]="!cancelReason().trim() || statusSavingId() === order.id"
+                  (click)="confirmOrderCancellation(order)"
+                >
+                  {{ statusSavingId() === order.id ? 'Salvando…' : 'Confirmar cancelamento' }}
+                </button>
+              </div>
+            }
+            @if (statusError(); as error) {
+              <p class="status-menu-error" role="alert">{{ error }}</p>
+            }
+          </div>
+        }
+      </div>
     </ng-template>
 
     <dialog
@@ -758,6 +814,11 @@ export class ServiceOrdersPage {
   readonly paymentOpen = signal(false);
   readonly quickSaving = signal(false);
   readonly quickFeedback = signal<{ tone: 'error' | 'success'; text: string } | null>(null);
+  readonly statusMenuOrderId = signal<string | null>(null);
+  readonly statusSavingId = signal<string | null>(null);
+  readonly statusError = signal('');
+  readonly cancelingOrderId = signal<string | null>(null);
+  readonly cancelReason = signal('');
   readonly canManageQuick = computed(() => {
     const role = this.auth.activeMembership()?.role;
     return role === 'owner' || role === 'admin';
@@ -864,6 +925,97 @@ export class ServiceOrdersPage {
       dueOn: order.completion_due_on ?? '',
     });
     this.quickDialog()?.nativeElement.showModal();
+  }
+
+  canChangeOrderStatus(order: ServiceOrder): boolean {
+    return this.allowedOrderTransitions(order).length > 0;
+  }
+
+  availableStatusOptions(order: ServiceOrder): ServiceOrderStatus[] {
+    return [order.status, ...this.allowedOrderTransitions(order)];
+  }
+
+  private allowedOrderTransitions(order: ServiceOrder): ServiceOrderStatus[] {
+    const transitions = serviceOrderTransitions[order.status];
+    const role = this.auth.activeMembership()?.role;
+    if (role === 'owner' || role === 'admin') return [...transitions];
+    if (role === 'employee') return transitions.filter((status) => status === 'entregue');
+    if (role === 'manager')
+      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada');
+    return [];
+  }
+
+  statusIcon(status: ServiceOrderStatus): string {
+    const icons: Record<ServiceOrderStatus, string> = {
+      aberta: 'bi-folder2-open',
+      em_diagnostico: 'bi-exclamation-circle',
+      aguardando_aprovacao: 'bi-box-seam',
+      em_reparo: 'bi-wrench',
+      pronta: 'bi-check-circle',
+      entregue: 'bi-check2-circle',
+      cancelada: 'bi-x-circle',
+    };
+    return icons[status];
+  }
+
+  toggleStatusMenu(order: ServiceOrder): void {
+    if (!this.canChangeOrderStatus(order) || this.statusSavingId()) return;
+    if (this.statusMenuOrderId() === order.id) {
+      this.closeStatusMenu();
+      return;
+    }
+    this.statusMenuOrderId.set(order.id);
+    this.statusError.set('');
+    this.cancelingOrderId.set(null);
+    this.cancelReason.set('');
+  }
+
+  selectOrderStatus(order: ServiceOrder, status: ServiceOrderStatus): void {
+    if (!this.allowedOrderTransitions(order).includes(status)) return;
+    if (status === 'cancelada') {
+      this.cancelingOrderId.set(order.id);
+      this.cancelReason.set('');
+      this.statusError.set('');
+      return;
+    }
+    void this.saveOrderStatus(order, status, '');
+  }
+
+  confirmOrderCancellation(order: ServiceOrder): void {
+    const reason = this.cancelReason().trim();
+    if (!reason || !this.allowedOrderTransitions(order).includes('cancelada')) return;
+    void this.saveOrderStatus(order, 'cancelada', reason);
+  }
+
+  private async saveOrderStatus(
+    order: ServiceOrder,
+    status: ServiceOrderStatus,
+    observations: string,
+  ): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    if (!company || this.statusSavingId()) return;
+    this.statusSavingId.set(order.id);
+    this.statusError.set('');
+    try {
+      await this.ordersService.changeStatus(company, order, status, observations);
+      if (company !== this.auth.activeCompanyId()) return;
+      this.orders.update((orders) =>
+        orders.map((item) => (item.id === order.id ? { ...item, status } : item)),
+      );
+      this.closeStatusMenu();
+    } catch (error) {
+      if (company === this.auth.activeCompanyId())
+        this.statusError.set(error instanceof Error ? error.message : 'Não foi possível atualizar o status.');
+    } finally {
+      this.statusSavingId.set(null);
+    }
+  }
+
+  closeStatusMenu(): void {
+    this.statusMenuOrderId.set(null);
+    this.cancelingOrderId.set(null);
+    this.cancelReason.set('');
+    this.statusError.set('');
   }
 
   resetQuickActions(): void {

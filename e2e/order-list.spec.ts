@@ -76,6 +76,8 @@ test.describe('Lista de ordens responsiva', () => {
         await route.fulfill({ json: false, headers });
       } else if (url.includes('/rpc/list_order_assignees')) {
         await route.fulfill({ json: [], headers });
+      } else if (url.includes('/rpc/change_service_order_status')) {
+        await route.fulfill({ json: null, headers });
       } else if (url.includes('/company_memberships')) {
         await route.fulfill({
           json: [
@@ -139,5 +141,38 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.getByText('Troca de frontal')).toBeVisible();
     await expect(page.getByText('Cliente de Teste')).toBeVisible();
+  });
+
+  test('exibe transições válidas e salva cancelamento somente com motivo', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/ordens');
+    const orderCard = page.locator('.order-item').filter({ hasText: '#00197' });
+    await orderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
+
+    const menu = page.getByRole('menu', { name: 'Status da OS 00197' });
+    await expect(menu.getByRole('menuitemradio', { name: 'Em reparo' })).toBeDisabled();
+    await expect(menu.getByRole('menuitemradio', { name: 'Pronta' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Cancelada' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Entregue' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('status-menu.png') });
+
+    await menu.getByRole('menuitemradio', { name: 'Cancelada' }).click();
+    await expect(menu.getByLabel('Motivo do cancelamento')).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Confirmar cancelamento' })).toBeDisabled();
+    await menu.getByLabel('Motivo do cancelamento').fill('Peça indisponível');
+    const statusRequest = page.waitForRequest((request) =>
+      request.url().includes('/rpc/change_service_order_status'),
+    );
+    await menu.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    const request = await statusRequest;
+    expect(request.postDataJSON()).toMatchObject({
+      expected_status: 'em_reparo',
+      target_status: 'cancelada',
+      target_observations: 'Peça indisponível',
+    });
+    await expect(orderCard.getByRole('button', { name: /Alterar status da OS/ })).toContainText(
+      'Cancelada',
+    );
   });
 });

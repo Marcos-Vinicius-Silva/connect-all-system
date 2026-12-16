@@ -118,3 +118,5 @@ Os testes unitários de rota foram atualizados para refletir a seleção obrigat
 ## Apresentação da lista de OS
 
 Redesenhada a lista de ordens com indicadores em grade no celular, abas Todas/Em andamento/Lixeira, busca compacta com filtros avançados recolhidos e cartões com status acionável. A lista mostra até 50 ordens por página por padrão e preserva a página ao abrir e retornar dos detalhes. O quadro por status continua disponível em Filtros. Cenários Playwright com dados simulados validam a paginação, a aba de OS canceladas e a ausência de sobreposição/rolagem horizontal em Chromium desktop e mobile.
+
+Ação de status movida para um menu no cartão, com as transições permitidas para o perfil da loja. Cancelamentos solicitam e enviam o motivo pelo fluxo transacional existente. Teste Playwright cobre a visibilidade das transições, a validação do motivo e os dados enviados para a função RPC, em Chromium desktop e mobile.

@@ -353,6 +353,10 @@
   font-size: 0.72rem;
 }
 
+.order-card-footer {
+  justify-content: space-between;
+}
+
 .status-action {
   display: inline-flex;
   align-items: center;
@@ -360,7 +364,8 @@
   flex: none;
   gap: 0.4rem;
   min-height: 2.55rem;
-  max-width: 58%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.35rem 0.6rem;
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
   border-radius: 999px;
@@ -373,9 +378,131 @@
   text-overflow: ellipsis;
 }
 
+.status-action-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .status-action i:last-child {
   margin-left: 0.1rem;
   font-size: 0.65rem;
+}
+
+.status-menu-wrap {
+  position: relative;
+  flex: none;
+}
+
+.order-item.status-menu-open {
+  position: relative;
+  z-index: 5;
+}
+
+.status-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  display: grid;
+  gap: 0.2rem;
+  width: min(17rem, calc(100vw - 2.5rem));
+  max-height: min(24rem, 60vh);
+  padding: 0.35rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(15 23 42 / 18%);
+}
+
+.status-menu-option {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) 1.2rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.85rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 0.75rem;
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  font-weight: 650;
+}
+
+.status-menu-option > i:first-child {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.status-menu-option:hover:not(:disabled) {
+  background: var(--control-track);
+}
+
+.status-menu-option.status-menu-current {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.status-menu-option.status-menu-current > i:first-child {
+  color: var(--accent);
+}
+
+.status-menu-option > i:last-child {
+  justify-self: end;
+}
+
+.status-menu-option:disabled {
+  opacity: 1;
+}
+
+.status-cancel-form {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.4rem 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.status-cancel-form label {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.status-cancel-form textarea {
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.status-cancel-confirm {
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 0.65rem;
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.status-cancel-confirm:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.status-menu-error {
+  margin: 0;
+  padding: 0.55rem;
+  border-radius: 0.6rem;
+  color: var(--danger-text, #991b1b);
+  background: var(--danger-bg, #fee2e2);
+  font-size: 0.78rem;
 }
 
 .pagination-controls {
