@@ -174,3 +174,8 @@
 
 - Adicionadas cores por status ao botão de mudança e à borda lateral espessa de cada cartão.
 - O teste Playwright do fluxo de alteração verifica a cor aplicada ao status e os 5 px da borda.
+
+## Versão e atualização
+
+- Mostrada a versão 1.0.2 no submenu inferior da navegação.
+- A publicação no Vercel fornece novo HTML e novos nomes hashados; o HTML revalida a versão antes de ser reutilizado.

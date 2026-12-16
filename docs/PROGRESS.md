@@ -144,3 +144,9 @@ Corrigida a inicialização concorrente dos vínculos da conta: o evento inicial
 ## Cores de status nos cartões de OS
 
 Os cartões da lista agora destacam o status atual com uma borda lateral de 5 px e o mesmo tom no botão de alteração. Cada situação tem uma cor própria, incluindo aberta, diagnóstico, aguardando aprovação, em serviço, concluída, paga, entregue e cancelada. O cenário Playwright de cancelamento confirma os atributos e a espessura da borda.
+
+## Identificação de versão e atualização do app
+
+O submenu da navegação mostra a versão carregada (`1.0.2`) para facilitar a confirmação de atualização. A publicação usa arquivos com nomes hashados e o HTML revalida no Vercel (`max-age=0, must-revalidate`), então a implantação aponta o app para os novos arquivos e versões anteriores deixam de ser referenciadas. A limpeza física do cache HTTP já armazenado em cada navegador não pode ser acionada remotamente pelo app.
+
+Quando o sistema detecta que o navegador carregou um build mais recente que o último usado, remove as entradas da Cache API da origem e reabre a rota com o identificador novo na URL. As respostas HTTP antigas continuam sob controle do navegador e do CDN; o app não tenta apagar cache HTTP privado do dispositivo.

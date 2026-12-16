@@ -3,6 +3,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth } from '../../core/services/auth';
 import { Theme } from '../../core/services/theme';
+import { environment } from '../../../environments/environment';
 
 @Component({
   imports: [RouterLink, RouterLinkActive, RouterOutlet, ReactiveFormsModule],
@@ -83,6 +84,7 @@ import { Theme } from '../../core/services/theme';
             </a>
           }
         </nav>
+        <p class="app-version" aria-label="Versão do sistema">Versão {{ appVersion }}</p>
       </aside>
       <div class="workspace">
         <header class="header">
@@ -145,17 +147,33 @@ import { Theme } from '../../core/services/theme';
 export class Shell {
   readonly theme = inject(Theme);
   readonly auth = inject(Auth);
+  readonly appVersion = environment.appVersion;
   private readonly router = inject(Router);
   readonly collapsed = signal(false);
   readonly companyControl = new FormControl('', { nonNullable: true });
   readonly toggle = (value: boolean): boolean => !value;
 
   constructor() {
+    this.refreshForNewVersion();
     effect(() => {
       const activeCompanyId = this.auth.activeMembership()?.companyId ?? '';
       if (this.companyControl.value !== activeCompanyId) {
         this.companyControl.setValue(activeCompanyId, { emitEvent: false });
       }
+    });
+  }
+
+  private refreshForNewVersion(): void {
+    const versionKey = 'connect-all-app-version';
+    const previousVersion = localStorage.getItem(versionKey);
+    localStorage.setItem(versionKey, this.appVersion);
+    if (!previousVersion || previousVersion === this.appVersion) return;
+
+    void caches.keys().then(async (cacheNames) => {
+      await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
+      const url = new URL(window.location.href);
+      url.searchParams.set('app-version', this.appVersion);
+      window.location.replace(url.toString());
     });
   }
 

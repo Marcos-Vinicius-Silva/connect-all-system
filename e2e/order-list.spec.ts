@@ -207,6 +207,7 @@ test.describe('Lista de ordens responsiva', () => {
     await page.goto('/ordens');
 
     await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.2');
     await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
     await expect(page.locator('.order-item')).toHaveCount(50);
     await expect(page.getByText('Motorola G60')).toBeVisible();
@@ -305,6 +306,15 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.getByText('Troca de frontal')).toBeVisible();
     await expect(page.locator('.order-item a.order-customer', { hasText: 'Cliente de Teste' })).toBeVisible();
+  });
+
+  test('atualiza a URL quando uma nova versão substitui a anterior', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.evaluate(() => localStorage.setItem('connect-all-app-version', '1.0.0'));
+    await page.reload();
+
+    await expect(page).toHaveURL(/app-version=1\.0\.2/);
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.2');
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({

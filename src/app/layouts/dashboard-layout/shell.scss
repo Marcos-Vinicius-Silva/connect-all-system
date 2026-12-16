@@ -86,6 +86,13 @@ nav.has-stores {
 .nav-link.active {
   font-weight: 700;
 }
+.app-version {
+  margin: 0.2rem 0 0;
+  color: var(--menu-muted);
+  font-size: 0.625rem;
+  line-height: 1.2;
+  text-align: center;
+}
 .header {
   display: flex;
   align-items: center;
