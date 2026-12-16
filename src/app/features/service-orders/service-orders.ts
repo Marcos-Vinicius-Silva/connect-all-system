@@ -362,80 +362,116 @@ import {
 
       <section class="orders-list card" aria-label="Ordens de serviço da empresa">
         <div class="list-heading">
-          <h2>Consultar ordens</h2>
-          <span class="muted">{{ visibleOrders().length }} de {{ orders().length }}</span>
+          <h2 class="visually-hidden">Ordens de serviço</h2>
+          <span class="visually-hidden">{{ visibleOrders().length }} encontradas</span>
         </div>
 
         <div class="view-options" role="group" aria-label="Fila de atendimento">
-          @for (option of queueOptions; track option.value) {
+          @for (option of primaryQueueOptions; track option.value) {
             <button
               type="button"
               [attr.aria-pressed]="queueFilter() === option.value"
               (click)="selectQueue(option.value)"
             >
-              {{ option.label }} ({{ queueCounts()[option.value] }})
+              {{ option.label }}
+              @if (option.value === 'trash') {
+                <span class="queue-count">{{ queueCounts()[option.value] }}</span>
+              }
             </button>
           }
         </div>
 
-        <div class="view-options" role="group" aria-label="Exibição das ordens">
-          <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">
-            <i class="bi bi-list-ul" aria-hidden="true"></i> Lista
-          </button>
-          <button
-            type="button"
-            [attr.aria-pressed]="view() === 'board'"
-            (click)="view.set('board')"
-          >
-            <i class="bi bi-kanban" aria-hidden="true"></i> Quadro por status
-          </button>
-        </div>
-
-        <div class="order-filters">
-          <label>
-            Buscar por OS, cliente ou aparelho
+        <div class="orders-search-row">
+          <label class="orders-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <span class="visually-hidden">Buscar cliente, IMEI ou OS</span>
             <input
               type="search"
-              placeholder="Número, nome, telefone ou modelo"
+              placeholder="Buscar cliente, IMEI, OS..."
               [value]="orderSearch()"
-              (input)="orderSearch.set(searchInput($event))"
+              (input)="setOrderSearch($event)"
             />
           </label>
-          <label>
-            Status
-            <select [value]="statusFilter()" (change)="setStatusFilter($event)">
-              <option value="">Todos</option>
-              @for (status of queueStatuses(); track status) {
-                <option [value]="status">{{ statusLabel(status) }}</option>
-              }
-            </select>
-          </label>
+          <button
+            type="button"
+            class="filters-toggle"
+            [attr.aria-expanded]="filtersOpen()"
+            aria-controls="order-filters-panel"
+            (click)="filtersOpen.update((open) => !open)"
+          >
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span class="visually-hidden">Filtros</span>
+            @if (activeFilterCount()) {
+              <span class="filter-count">{{ activeFilterCount() }}</span>
+            }
+          </button>
         </div>
 
-        <div class="order-filters">
-          <label>
-            Técnico responsável
-            <select [value]="assigneeFilter()" (change)="assigneeFilter.set(searchInput($event))">
-              <option value="">Todos</option>
-              <option value="unassigned">Sem responsável</option>
-              @for (person of assignees(); track person.user_id) {
-                <option [value]="person.user_id" [selected]="person.user_id === assigneeFilter()">
-                  {{ person.display_name }}
-                </option>
-              }
-            </select>
-          </label>
-          <label>
-            Prazo de conclusão
-            <select
-              [value]="overdueOnly() ? 'overdue' : ''"
-              (change)="overdueOnly.set(searchInput($event) === 'overdue')"
-            >
-              <option value="">Todos</option>
-              <option value="overdue">Somente atrasadas</option>
-            </select>
-          </label>
-        </div>
+        @if (filtersOpen()) {
+          <div class="order-filter-panel" id="order-filters-panel">
+            <label>
+              Fila
+              <select [value]="queueFilter()" (change)="setQueueFilter($event)">
+                @for (option of queueOptions; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Status
+              <select [value]="statusFilter()" (change)="setStatusFilter($event)">
+                <option value="">Todos</option>
+                @for (status of queueStatuses(); track status) {
+                  <option [value]="status">{{ statusLabel(status) }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Técnico responsável
+              <select [value]="assigneeFilter()" (change)="setAssigneeFilter($event)">
+                <option value="">Todos</option>
+                <option value="unassigned">Sem responsável</option>
+                @for (person of assignees(); track person.user_id) {
+                  <option [value]="person.user_id">{{ person.display_name }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Prazo de conclusão
+              <select [value]="overdueOnly() ? 'overdue' : ''" (change)="setOverdueFilter($event)">
+                <option value="">Todos</option>
+                <option value="overdue">Somente atrasadas</option>
+              </select>
+            </label>
+            <label>
+              Ordenar por
+              <select [value]="sort()" (change)="setSort($event)">
+                <option value="default">Padrão da visualização</option>
+                <option value="oldest">Mais antigas</option>
+                <option value="newest">Mais recentes</option>
+              </select>
+            </label>
+            <div class="view-options view-switcher" role="group" aria-label="Exibição das ordens">
+              <button
+                type="button"
+                [attr.aria-pressed]="view() === 'list'"
+                (click)="view.set('list')"
+              >
+                <i class="bi bi-list-ul" aria-hidden="true"></i> Lista
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="view() === 'board'"
+                (click)="view.set('board')"
+              >
+                <i class="bi bi-kanban" aria-hidden="true"></i> Quadro por status
+              </button>
+            </div>
+            <button type="button" class="clear-filters" (click)="clearFilters()">
+              Limpar filtros
+            </button>
+          </div>
+        }
 
         <ng-template #assignment let-order="order">
           <span class="order-assignment">{{ assigneeLabel(order) }}</span>
@@ -448,15 +484,6 @@ import {
             </span>
           }
         </ng-template>
-
-        <label class="order-sort">
-          Ordenar por
-          <select [value]="sort()" (change)="setSort($event)">
-            <option value="default">Padrão da visualização</option>
-            <option value="oldest">Mais antigas</option>
-            <option value="newest">Mais recentes</option>
-          </select>
-        </label>
 
         @if (loading()) {
           <p class="empty-list">Carregando ordens...</p>
@@ -514,61 +541,65 @@ import {
               }
             </div>
           } @else {
+            <div class="pagination-toolbar">
+              <strong>{{ pageRangeLabel() }}</strong>
+              <label>
+                <span>Por página</span>
+                <select [value]="pageSize()" (change)="setPageSize($event)">
+                  @for (size of pageSizeOptions; track size) {
+                    <option [value]="size">{{ size }}</option>
+                  }
+                </select>
+              </label>
+            </div>
             <div class="order-items">
-              @for (order of visibleOrders(); track order.id) {
+              @for (order of pageOrders(); track order.id) {
                 <article class="order-item">
-                  <div class="order-topline">
-                    <a [routerLink]="['./', order.id]" [state]="navigationState()"
-                      >OS {{ formatNumber(order.number) }}</a
+                  <div class="order-card-meta">
+                    <a class="order-number" [routerLink]="['./', order.id]" [state]="navigationState()"
+                      >#{{ formatNumber(order.number) }}</a
                     >
-                    <span class="status" [attr.data-status]="order.status">
-                      {{ statusLabel(order.status) }}
-                    </span>
+                    <time [attr.datetime]="order.created_at">
+                      <i class="bi bi-calendar3" aria-hidden="true"></i>
+                      {{ formatDate(order.created_at) }}
+                    </time>
+                    @if (photoCount(order)) {
+                      <span class="order-photo-count" [attr.aria-label]="photoCount(order) + ' fotos'">
+                        <i class="bi bi-image" aria-hidden="true"></i> {{ photoCount(order) }}
+                      </span>
+                    }
                   </div>
-                  <p class="customer">
-                    <i class="bi bi-person" aria-hidden="true"></i>
+                  <a class="order-customer" [routerLink]="['./', order.id]" [state]="navigationState()">
                     {{ order.clients?.name ?? 'Cliente não informado' }}
-                  </p>
+                  </a>
                   @if (order.device_model; as model) {
-                    <p class="customer">{{ model }}</p>
+                    <p class="order-device"><i class="bi bi-phone" aria-hidden="true"></i> {{ model }}</p>
                   }
-                  <p class="problem">{{ order.problem_description }}</p>
-                  <ng-container
-                    [ngTemplateOutlet]="assignment"
-                    [ngTemplateOutletContext]="{ order }"
-                  />
-                  @if (order.photo_urls.antes || order.photo_urls.depois) {
-                    <div class="order-photos">
-                      @if (order.photo_urls.antes) {
-                        <a [href]="order.photo_urls.antes" target="_blank" rel="noopener">
-                          <span>Antes</span>
-                          <img
-                            [src]="order.photo_urls.antes"
-                            alt="Foto do aparelho antes do atendimento"
-                          />
-                        </a>
-                      }
-                      @if (order.photo_urls.depois) {
-                        <a [href]="order.photo_urls.depois" target="_blank" rel="noopener">
-                          <span>Depois</span>
-                          <img
-                            [src]="order.photo_urls.depois"
-                            alt="Foto do aparelho depois do atendimento"
-                          />
-                        </a>
-                      }
-                    </div>
-                  }
-                  <time [attr.datetime]="order.created_at">
-                    {{ formatDate(order.created_at) }}
-                  </time>
-                  <ng-container
-                    [ngTemplateOutlet]="quickAction"
-                    [ngTemplateOutletContext]="{ order }"
-                  />
+                  <p class="order-problem">{{ order.problem_description }}</p>
+                  <div class="order-card-footer">
+                    <span
+                      class="assignee-avatar"
+                      [attr.aria-label]="assigneeLabel(order)"
+                      [title]="assigneeLabel(order)"
+                      >{{ assigneeInitial(order) }}</span
+                    >
+                    <ng-container [ngTemplateOutlet]="assignment" [ngTemplateOutletContext]="{ order }" />
+                    <ng-container [ngTemplateOutlet]="statusAction" [ngTemplateOutletContext]="{ order }" />
+                  </div>
                 </article>
               }
             </div>
+            @if (pageCount() > 1) {
+              <nav class="pagination-controls" aria-label="Paginação das ordens">
+                <button type="button" [disabled]="effectivePage() === 1" (click)="goToPage(effectivePage() - 1)">
+                  Anterior
+                </button>
+                <span>Página {{ effectivePage() }} de {{ pageCount() }}</span>
+                <button type="button" [disabled]="effectivePage() === pageCount()" (click)="goToPage(effectivePage() + 1)">
+                  Próxima
+                </button>
+              </nav>
+            }
           }
         }
       </section>
@@ -582,6 +613,19 @@ import {
         [attr.aria-label]="'Ações da OS ' + formatNumber(order.number)"
       >
         <i class="bi bi-three-dots" aria-hidden="true"></i> Ações
+      </button>
+    </ng-template>
+
+    <ng-template #statusAction let-order="order">
+      <button
+        type="button"
+        class="status-action"
+        (click)="openQuickActions(order)"
+        [attr.aria-label]="'Alterar status ou ações da OS ' + formatNumber(order.number)"
+      >
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        {{ statusLabel(order.status) }}
+        <i class="bi bi-chevron-down" aria-hidden="true"></i>
       </button>
     </ng-template>
 
@@ -888,6 +932,10 @@ export class ServiceOrdersPage {
   readonly assignees = signal<OrderAssignee[]>([]);
   readonly assigneeFilter = signal('');
   readonly overdueOnly = signal(false);
+  readonly filtersOpen = signal(false);
+  readonly pageSizeOptions = [10, 25, 50] as const;
+  readonly pageSize = signal<(typeof this.pageSizeOptions)[number]>(50);
+  readonly currentPage = signal(1);
   private readonly today = toSignal(interval(60_000).pipe(map(() => completionDateToday())), {
     initialValue: completionDateToday(),
   });
@@ -908,6 +956,8 @@ export class ServiceOrdersPage {
       sort: this.sort(),
       assignee: this.assigneeFilter(),
       overdue: this.overdueOnly(),
+      page: this.effectivePage(),
+      pageSize: this.pageSize(),
     },
   }));
   readonly statusFilter = signal<ServiceOrderStatus | ''>('');
@@ -917,12 +967,16 @@ export class ServiceOrdersPage {
   readonly queueOptions = [
     { value: 'all', label: 'Todas' },
     { value: 'active', label: 'Em andamento' },
+    { value: 'trash', label: 'Lixeira' },
     { value: 'closed', label: 'Finalizadas' },
     { value: 'mine', label: 'Minhas OS' },
     { value: 'overdue', label: 'Atrasadas' },
     { value: 'unassigned', label: 'Sem técnico' },
     { value: 'pickup', label: 'Prontas para retirada' },
   ] as const;
+  readonly primaryQueueOptions = this.queueOptions.filter((option) =>
+    ['all', 'active', 'trash'].includes(option.value),
+  );
   readonly queueFilter = signal<(typeof this.queueOptions)[number]['value']>('all');
   readonly queueStatuses = computed(() => {
     const queue = this.queueFilter();
@@ -961,6 +1015,7 @@ export class ServiceOrdersPage {
     status: ServiceOrderStatus,
   ): boolean {
     if (queue === 'all') return true;
+    if (queue === 'trash') return status === 'cancelada';
     if (queue === 'pickup') return status === 'pronta';
     const closed = status === 'entregue' || status === 'cancelada';
     if (queue === 'overdue') return !closed && status !== 'pronta';
@@ -1010,6 +1065,21 @@ export class ServiceOrdersPage {
       ? matches.reverse()
       : matches;
   });
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.visibleOrders().length / this.pageSize())));
+  readonly effectivePage = computed(() => Math.min(this.currentPage(), this.pageCount()));
+  readonly pageOrders = computed(() => {
+    const start = (this.effectivePage() - 1) * this.pageSize();
+    return this.visibleOrders().slice(start, start + this.pageSize());
+  });
+  readonly pageRangeLabel = computed(() => {
+    const total = this.visibleOrders().length;
+    if (!total) return 'Mostrando 0 de 0';
+    const start = (this.effectivePage() - 1) * this.pageSize() + 1;
+    return `Mostrando ${start}–${Math.min(start + this.pageSize() - 1, total)} de ${total}`;
+  });
+  readonly activeFilterCount = computed(
+    () => Number(!!this.statusFilter()) + Number(!!this.assigneeFilter()) + Number(this.overdueOnly()) + Number(!['all', 'active', 'trash'].includes(this.queueFilter())),
+  );
   readonly boardColumns = computed(() => {
     const filter = this.statusFilter();
     const statuses = filter ? [filter] : this.queueStatuses();
@@ -1125,6 +1195,9 @@ export class ServiceOrdersPage {
       if (restoredQueue) this.selectQueue(restoredQueue.value);
       const status = this.queueStatuses().find((option) => option === queue['status']);
       this.statusFilter.set(status ?? '');
+      if (this.pageSizeOptions.includes(queue['pageSize'] as (typeof this.pageSizeOptions)[number]))
+        this.pageSize.set(queue['pageSize'] as (typeof this.pageSizeOptions)[number]);
+      if (typeof queue['page'] === 'number' && queue['page'] > 0) this.currentPage.set(queue['page']);
     }
     let previousCompany = this.auth.activeCompanyId();
     effect(() => {
@@ -1543,16 +1616,50 @@ export class ServiceOrdersPage {
   setSort(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     this.sort.set(value === 'oldest' || value === 'newest' ? value : 'default');
+    this.currentPage.set(1);
+  }
+
+  setOrderSearch(event: Event): void {
+    this.orderSearch.set(this.searchInput(event));
+    this.currentPage.set(1);
+  }
+
+  setQueueFilter(event: Event): void {
+    this.selectQueue(this.searchInput(event) as (typeof this.queueOptions)[number]['value']);
+  }
+
+  setAssigneeFilter(event: Event): void {
+    this.assigneeFilter.set(this.searchInput(event));
+    this.currentPage.set(1);
+  }
+
+  setOverdueFilter(event: Event): void {
+    this.overdueOnly.set(this.searchInput(event) === 'overdue');
+    this.currentPage.set(1);
+  }
+
+  setPageSize(event: Event): void {
+    const value = Number(this.searchInput(event));
+    if (this.pageSizeOptions.includes(value as (typeof this.pageSizeOptions)[number])) {
+      this.pageSize.set(value as (typeof this.pageSizeOptions)[number]);
+      this.currentPage.set(1);
+    }
+  }
+
+  goToPage(page: number): void {
+    this.currentPage.set(Math.max(1, Math.min(this.pageCount(), page)));
   }
 
   selectQueue(queue: (typeof this.queueOptions)[number]['value']): void {
     this.queueFilter.set(queue);
+    this.currentPage.set(1);
     const status = this.statusFilter();
     if (status && !this.queueStatuses().includes(status)) this.statusFilter.set('');
   }
 
   setStatusFilter(event: Event): void {
     this.statusFilter.set((event.target as HTMLSelectElement).value as ServiceOrderStatus | '');
+    this.currentPage.set(1);
   }
 
   clearFilters(): void {
@@ -1561,6 +1668,17 @@ export class ServiceOrdersPage {
     this.queueFilter.set('all');
     this.assigneeFilter.set('');
     this.overdueOnly.set(false);
+    this.currentPage.set(1);
+    this.filtersOpen.set(false);
+  }
+
+  assigneeInitial(order: ServiceOrder): string {
+    const name = this.assigneeLabel(order);
+    return name === 'Sem responsável' ? '—' : name.trim().charAt(0).toLocaleUpperCase('pt-BR');
+  }
+
+  photoCount(order: ServiceOrder): number {
+    return Number(!!order.photo_urls?.antes) + Number(!!order.photo_urls?.depois);
   }
 
   assigneeLabel(order: ServiceOrder): string {

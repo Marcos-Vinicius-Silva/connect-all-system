@@ -1,0 +1,143 @@
+import { expect, test } from '@playwright/test';
+
+const companyId = '22222222-2222-4222-8222-222222222222';
+const userId = '33333333-3333-4333-8333-333333333333';
+
+const orders = Array.from({ length: 53 }, (_, index) => ({
+  id: `44444444-4444-4444-8444-${String(index + 1).padStart(12, '0')}`,
+  number: 200 - index,
+  status:
+    index === 0
+      ? 'cancelada'
+      : index === 1
+        ? 'entregue'
+        : index === 2
+          ? 'pronta'
+          : index % 3 === 0
+            ? 'em_reparo'
+            : 'em_diagnostico',
+  problem_description: index === 0 ? 'Troca de frontal' : 'Avaliar aparelho',
+  internal_notes: null,
+  device_model: index === 0 ? 'Motorola G60' : 'Modelo de teste',
+  device_id: null,
+  final_report: null,
+  received_accessories: null,
+  intake_checks: {},
+  created_at: new Date(Date.now() - index * 60_000).toISOString(),
+  assigned_to: null,
+  completion_due_on: null,
+  clients: {
+    id: '55555555-5555-4555-8555-555555555555',
+    name: index === 0 ? 'Cliente de Teste' : `Cliente ${index + 1}`,
+    phone: null,
+  },
+  service_order_photos: [],
+}));
+
+test.describe('Lista de ordens responsiva', () => {
+  test.beforeEach(async ({ page }) => {
+    const session = {
+      access_token: 'e2e-access-token',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: 'e2e-refresh-token',
+      user: {
+        id: userId,
+        aud: 'authenticated',
+        role: 'authenticated',
+        email: 'e2e@example.test',
+        app_metadata: { provider: 'email', providers: ['email'] },
+        user_metadata: {},
+        created_at: new Date().toISOString(),
+      },
+    };
+
+    await page.addInitScript(
+      ({ storedSession, activeCompany }) => {
+        localStorage.setItem('sb-jcmsfcoztjsdsukfnihz-auth-token', JSON.stringify(storedSession));
+        localStorage.setItem('connect-all-active-company', activeCompany);
+      },
+      { storedSession: session, activeCompany: companyId },
+    );
+
+    await page.route('**/rest/v1/**', async (route) => {
+      const request = route.request();
+      const url = request.url();
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+        'access-control-allow-headers': '*',
+      };
+
+      if (request.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers });
+      } else if (url.includes('/rpc/is_platform_admin')) {
+        await route.fulfill({ json: false, headers });
+      } else if (url.includes('/rpc/list_order_assignees')) {
+        await route.fulfill({ json: [], headers });
+      } else if (url.includes('/company_memberships')) {
+        await route.fulfill({
+          json: [
+            {
+              role: 'owner',
+              company_id: companyId,
+              companies: { id: companyId, name: 'Unidade de teste' },
+            },
+          ],
+          headers,
+        });
+      } else if (url.includes('/rest/v1/clients')) {
+        await route.fulfill({ json: [], headers });
+      } else if (url.includes('/rest/v1/service_orders')) {
+        await route.fulfill({ json: orders, headers });
+      } else {
+        await route.fulfill({ status: 404, headers });
+      }
+    });
+  });
+
+  test('apresenta cartões e paginação sem rolagem horizontal', async ({ page }, testInfo) => {
+    await page.goto('/ordens');
+
+    await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
+    await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
+    await expect(page.locator('.order-item')).toHaveCount(50);
+    await expect(page.getByText('Motorola G60')).toBeVisible();
+    await expect(page.getByText('Troca de frontal')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('orders-list.png') });
+
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+    const tabBounds = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.orders-page .view-options[aria-label="Fila de atendimento"] button',
+        ),
+      ).map((button) => {
+        const { x, y, right } = button.getBoundingClientRect();
+        return { x, y, right };
+      }),
+    );
+    expect(tabBounds[0].y).toBe(tabBounds[1].y);
+    expect(tabBounds[1].y).toBe(tabBounds[2].y);
+    expect(tabBounds[0].right).toBeLessThanOrEqual(tabBounds[1].x + 1);
+    expect(tabBounds[1].right).toBeLessThanOrEqual(tabBounds[2].x + 1);
+
+    await page.getByRole('button', { name: 'Próxima' }).click();
+    await expect(page.getByText('Mostrando 51–53 de 53')).toBeVisible();
+    await expect(page.locator('.order-item')).toHaveCount(3);
+  });
+
+  test('filtra OS canceladas pela aba Lixeira', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: /Lixeira/ }).click();
+
+    await expect(page.locator('.order-item')).toHaveCount(1);
+    await expect(page.getByText('Troca de frontal')).toBeVisible();
+    await expect(page.getByText('Cliente de Teste')).toBeVisible();
+  });
+});

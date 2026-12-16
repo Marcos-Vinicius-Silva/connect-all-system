@@ -114,3 +114,7 @@ Incluído cenário Playwright para link público de aceite com token inválido, 
 Adicionado cenário Playwright com respostas simuladas para aceite válido de entrada: verifica os dados preservados, a exigência de nome e aceite expresso e a confirmação registrada após o envio. Passou em Chromium desktop e mobile.
 
 Os testes unitários de rota foram atualizados para refletir a seleção obrigatória de unidade antes do login. Validação local: 13 testes unitários passaram; Playwright passou em desktop e mobile para os fluxos públicos. Os cenários autenticados dependem de credenciais E2E configuradas.
+
+## Apresentação da lista de OS
+
+Redesenhada a lista de ordens com indicadores em grade no celular, abas Todas/Em andamento/Lixeira, busca compacta com filtros avançados recolhidos e cartões com status acionável. A lista mostra até 50 ordens por página por padrão e preserva a página ao abrir e retornar dos detalhes. O quadro por status continua disponível em Filtros. Cenários Playwright com dados simulados validam a paginação, a aba de OS canceladas e a ausência de sobreposição/rolagem horizontal em Chromium desktop e mobile.

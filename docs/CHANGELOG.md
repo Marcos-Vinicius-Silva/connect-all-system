@@ -135,3 +135,8 @@
 - Adicionado cenário Playwright para a rota pública de aceite com token inválido, cobrindo desktop e celular.
 - Adicionado cenário Playwright de confirmação de aceite de entrada com respostas simuladas, cobrindo desktop e celular.
 - Atualizados testes de rota para o fluxo atual de seleção de unidade; suíte unitária passou com 13 testes.
+
+## Lista de ordens de serviço
+
+- Reorganizados filtros, abas e cartões da lista de OS para celular, com paginação de 50 registros e acesso ao quadro dentro dos filtros avançados.
+- Adicionados testes Playwright de paginação, filtro de canceladas e responsividade com dados simulados.
