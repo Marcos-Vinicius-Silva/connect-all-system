@@ -232,3 +232,32 @@ time,
   background: var(--surface);
   color: var(--text);
 }
+.client-edit-form {
+  display: grid;
+  gap: 0.6rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+.client-edit-form .form-heading {
+  align-items: center;
+}
+.client-edit-form h2 {
+  margin: 0;
+}
+.client-edit-form input,
+.client-edit-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.client-edit-form label {
+  font-weight: 650;
+}

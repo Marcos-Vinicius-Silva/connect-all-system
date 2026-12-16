@@ -15,6 +15,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { orderLabelQr } from '../../core/utils/order-label-qr';
 import { Auth } from '../../core/services/auth';
+import { Clients, type PersonType } from '../../core/services/clients';
 import {
   ServiceOrders,
   intakeItems,
@@ -22,6 +23,7 @@ import {
   serviceOrderTransitions,
   type OrderAssignee,
   type OrderIntakeMember,
+  type ServiceOrder,
   type ServiceOrderDetails,
   type ServiceOrderStatus,
 } from '../../core/services/service-orders';
@@ -370,6 +372,11 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             <p>
               <strong>Cliente</strong> {{ detail.order.clients?.name ?? 'Cliente indisponível' }}
             </p>
+            @if (canEditOrderClient()) {
+              <button type="button" class="detail-action" (click)="openClientEditor(detail.order.clients!)">
+                <i class="bi bi-pencil" aria-hidden="true"></i> Editar dados do cliente
+              </button>
+            }
             @if (detail.order.clients?.phone; as phone) {
               <p><strong>Telefone</strong> {{ phone }}</p>
             }
@@ -459,6 +466,33 @@ import { OrderTrackingPanel } from './order-tracking-panel';
       }
     </div>
     @if (details(); as detail) {
+      <dialog #clientEditDialog class="form-dialog client-edit-dialog" aria-labelledby="client-edit-title" (cancel)="clientEditSaving() && $event.preventDefault()" (close)="resetClientEditForm()">
+        @if (detail.order.clients; as customer) {
+          <form class="client-edit-form card" [formGroup]="clientEditForm" (ngSubmit)="saveOrderClient(customer)">
+            <div class="form-heading">
+              <h2 id="client-edit-title">Editar cliente</h2>
+              <button type="button" class="icon-button" aria-label="Fechar edição do cliente" [disabled]="clientEditSaving()" (click)="clientEditDialog.close()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <label for="detail-client-name">Nome</label>
+            <input id="detail-client-name" type="text" formControlName="name" autocomplete="name" />
+            <label for="detail-client-phone">Telefone</label>
+            <input id="detail-client-phone" type="tel" formControlName="phone" autocomplete="tel" />
+            <label for="detail-client-type">Tipo de pessoa</label>
+            <select id="detail-client-type" formControlName="personType" (change)="clientEditForm.controls.document.setValue('')">
+              <option value="fisica">Pessoa física</option>
+              <option value="juridica">Pessoa jurídica</option>
+            </select>
+            <label for="detail-client-document">{{ clientEditForm.controls.personType.value === 'fisica' ? 'CPF' : 'CNPJ' }}</label>
+            <input id="detail-client-document" type="text" inputmode="numeric" formControlName="document" />
+            <label for="detail-client-email">E-mail</label>
+            <input id="detail-client-email" type="email" formControlName="email" autocomplete="email" />
+            @if (clientEditError()) { <p role="alert">{{ clientEditError() }}</p> }
+            <button class="detail-action" type="submit" [disabled]="clientEditForm.invalid || clientEditSaving()">{{ clientEditSaving() ? 'Salvando…' : 'Salvar alterações' }}</button>
+          </form>
+        }
+      </dialog>
+    }
+    @if (details(); as detail) {
       <article class="service-order-label" aria-label="Etiqueta de bancada">
         <p>{{ companyName() }}</p>
         <strong>OS {{ formatNumber(detail.order.number) }}</strong>
@@ -512,6 +546,7 @@ export class ServiceOrderDetail {
   private readonly location = inject(Location);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly orders = inject(ServiceOrders);
+  private readonly clients = inject(Clients);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
   private readonly orderId = computed(() => this.params()?.get('id'));
   private loadVersion = 0;
@@ -549,6 +584,9 @@ export class ServiceOrderDetail {
   readonly feedback = signal<AlertMessage | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly clientEditSaving = signal(false);
+  readonly clientEditError = signal('');
+  private readonly clientEditDialog = viewChild.required<ElementRef<HTMLDialogElement>>('clientEditDialog');
   readonly statusLabels = serviceOrderStatusLabels;
   readonly formatDue = formatCompletionDate;
   readonly orderClosed = computed(() => {
@@ -701,6 +739,47 @@ export class ServiceOrderDetail {
     });
   }
 
+  openClientEditor(customer: NonNullable<ServiceOrder['clients']>): void {
+    if (customer.created_by !== this.auth.user()?.id || this.clientEditSaving()) return;
+    this.clientEditError.set('');
+    this.clientEditForm.reset({
+      name: customer.name,
+      phone: customer.phone ?? '',
+      personType: customer.person_type ?? 'fisica',
+      document: customer.document ?? '',
+      email: customer.email ?? '',
+    });
+    this.clientEditDialog().nativeElement.showModal();
+  }
+
+  resetClientEditForm(): void {
+    this.clientEditError.set('');
+    this.clientEditForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+  }
+
+  async saveOrderClient(customer: NonNullable<ServiceOrder['clients']>): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const order = this.details()?.order;
+    const clientId = customer.id;
+    const { name, phone, personType, document, email } = this.clientEditForm.getRawValue();
+    if (!company || !order || customer.created_by !== this.auth.user()?.id || this.clientEditForm.invalid || this.clientEditSaving()) return;
+
+    this.clientEditSaving.set(true);
+    this.clientEditError.set('');
+    try {
+      await this.clients.update(company, clientId, name, phone, email, personType, document);
+      this.details.update((current) => current
+        ? { ...current, order: { ...current.order, clients: { ...customer, name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, person_type: personType, document: document.trim() || null } } }
+        : current);
+      this.clientEditDialog().nativeElement.close();
+      this.feedback.set({ text: 'Dados do cliente atualizados.', tone: 'success' });
+    } catch (error) {
+      this.clientEditError.set(error instanceof Error ? error.message : 'Não foi possível atualizar o cliente.');
+    } finally {
+      this.clientEditSaving.set(false);
+    }
+  }
+
   readonly form = new FormGroup({
     status: new FormControl<ServiceOrderStatus | ''>('', {
       nonNullable: true,
@@ -720,6 +799,18 @@ export class ServiceOrderDetail {
   });
   readonly finalReportForm = new FormGroup({
     report: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(10000)] }),
+  });
+  readonly clientEditForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)] }),
+    phone: new FormControl('', { nonNullable: true, validators: [Validators.pattern(/^([0-9+(). -]{8,30})?$/)] }),
+    personType: new FormControl<PersonType>('fisica', { nonNullable: true }),
+    document: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(18)] }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(254)] }),
+  });
+
+  readonly canEditOrderClient = computed(() => {
+    const client = this.details()?.order.clients;
+    return !!client && client.created_by === this.auth.user()?.id;
   });
 
   constructor() {

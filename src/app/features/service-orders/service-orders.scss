@@ -79,55 +79,6 @@
   min-height: 3rem;
   padding: 0.75rem 0.75rem 0.75rem 2.25rem;
 }
-.client-results {
-  display: grid;
-  max-height: min(52vh, 34rem);
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-.client-step .client-results > button {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-width: 0;
-  min-height: 5rem;
-  padding: 0.65rem 0.75rem;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-}
-.client-step .client-results > button:last-child {
-  border-bottom: 0;
-}
-.client-step .client-results > button:hover,
-.client-step .client-results > button.selected {
-  background: var(--accent-soft);
-}
-.client-step .client-results > button .client-avatar {
-  flex: 0 0 3.25rem;
-}
-.client-step .client-results > button .client-card-copy {
-  display: grid;
-  flex: 1 1 auto;
-  gap: 0.2rem;
-  min-width: 0;
-}
-.client-step .client-results > button .client-card-copy > span {
-  overflow-wrap: anywhere;
-}
-.client-step .client-results > button .client-check {
-  flex: none;
-  margin-left: auto;
-}
-.client-results span,
-.client-results small {
-  color: var(--muted);
-}
 .photo-fields {
   display: grid;
   grid-template-columns: 1fr;

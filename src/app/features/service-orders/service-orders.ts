@@ -204,24 +204,29 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                   } @else if (filteredClients().length) {
                     <div class="client-results" aria-label="Clientes encontrados">
                       @for (item of filteredClients(); track item.id) {
-                        <button type="button" [class.selected]="form.controls.clientId.value === item.id" [attr.aria-pressed]="form.controls.clientId.value === item.id" (click)="selectClient(item)">
-                          <span class="client-avatar" aria-hidden="true">{{ clientInitials(item.name) }}</span>
-                          <span class="client-card-copy"><strong>{{ item.name }}</strong>
-                            @if (item.phone) { <span><i class="bi bi-phone" aria-hidden="true"></i> {{ item.phone }}</span> }
-                            @else { <span class="no-phone">Sem telefone</span><span><i class="bi bi-phone" aria-hidden="true"></i> Não informado</span> }
-                          </span>
-                          @if (form.controls.clientId.value === item.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
-                        </button>
+                        <div class="client-result-row">
+                          <button type="button" class="client-select-button" [class.selected]="form.controls.clientId.value === item.id" [attr.aria-pressed]="form.controls.clientId.value === item.id" (click)="selectClient(item)">
+                            <span class="client-avatar" aria-hidden="true">{{ clientInitials(item.name) }}</span>
+                            <span class="client-card-copy"><strong>{{ item.name }}</strong>
+                              @if (item.phone) { <span><i class="bi bi-phone" aria-hidden="true"></i> {{ item.phone }}</span> }
+                              @else { <span class="no-phone">Sem telefone</span><span><i class="bi bi-phone" aria-hidden="true"></i> Não informado</span> }
+                            </span>
+                            @if (form.controls.clientId.value === item.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
+                          </button>
+                          @if (item.created_by === auth.user()?.id) {
+                            <button type="button" class="client-edit-button" [attr.aria-label]="'Editar cliente ' + item.name" (click)="editClientForOrder(item)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          }
+                        </div>
                       }
                     </div>
                   } @else {
                     <p class="client-empty">Nenhum cliente encontrado. Tente outro nome ou documento.</p>
                   }
                 </div>
-              } @else if (clientStepMode() === 'new-client') {
+              } @else if (clientStepMode() === 'new-client' || clientStepMode() === 'edit-client') {
                 <section class="new-client-step" aria-labelledby="new-client-title" [formGroup]="newClientForm">
                   <button type="button" class="step-back-link" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                  <h3 id="new-client-title">Novo Cliente</h3>
+                  <h3 id="new-client-title">{{ clientStepMode() === 'edit-client' ? 'Editar Cliente' : 'Novo Cliente' }}</h3>
                   <p class="section-kicker">DADOS DO CLIENTE</p>
                   <div class="form-hint"><i class="bi bi-person-check" aria-hidden="true"></i><span>Essas informações ficam salvas na aba Clientes. <strong>Só o nome é obrigatório — o resto dá para completar depois.</strong></span></div>
                   <label for="new-client-name">Nome completo <em>*</em></label>
@@ -315,9 +320,9 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                 <button class="primary continue-button" type="button" [disabled]="!canContinueServices()" (click)="orderDetailsStep.set(true)">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               } @else if (clientStepMode() === 'select') {
                 <button class="primary continue-button" type="button" [disabled]="!form.controls.clientId.value || deviceLoading()" (click)="continueClientStep()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-              } @else if (clientStepMode() === 'new-client') {
+              } @else if (clientStepMode() === 'new-client' || clientStepMode() === 'edit-client') {
                 <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="newClientForm.invalid || clientSaving()" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button class="primary continue-button" type="button" [disabled]="newClientForm.invalid || clientSaving()" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : clientStepMode() === 'edit-client' ? 'Salvar alterações' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
               } @else {
                 <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
                 <button class="primary continue-button" type="button" [disabled]="deviceLoading() || clientSaving() || (!selectedDeviceId() && (!showNewDevice() || newDeviceModel().trim().length < 2))" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
@@ -1417,7 +1422,8 @@ export class ServiceOrdersPage {
   readonly patternPoints = signal<number[]>([]);
   readonly patternCells = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   private drawingPattern = false;
-  readonly clientStepMode = signal<'select' | 'new-client' | 'devices'>('select');
+  readonly clientStepMode = signal<'select' | 'new-client' | 'edit-client' | 'devices'>('select');
+  readonly editingClientId = signal<string | null>(null);
   readonly clientDevices = signal<ClientDevice[]>([]);
   readonly selectedDeviceId = signal<string | null>(null);
   readonly newDeviceModel = signal('');
@@ -1459,7 +1465,7 @@ export class ServiceOrdersPage {
     }),
     phone: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.pattern(/^[0-9+(). -]{8,30}$/)],
+      validators: [Validators.pattern(/^([0-9+(). -]{8,30})?$/)],
     }),
     personType: new FormControl<PersonType>('fisica', { nonNullable: true }),
     document: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(18)] }),
@@ -1767,6 +1773,20 @@ export class ServiceOrdersPage {
     this.clientStepError.set('');
   }
 
+  editClientForOrder(client: Client): void {
+    if (client.created_by !== this.auth.user()?.id || this.clientSaving()) return;
+    this.editingClientId.set(client.id);
+    this.newClientForm.reset({
+      name: client.name,
+      phone: client.phone ?? '',
+      personType: client.person_type,
+      document: client.document ?? '',
+      email: client.email ?? '',
+    });
+    this.clientStepError.set('');
+    this.clientStepMode.set('edit-client');
+  }
+
   async continueClientStep(): Promise<void> {
     if (this.clientSaving()) return;
     if (this.clientStepMode() === 'select') {
@@ -1776,6 +1796,10 @@ export class ServiceOrdersPage {
     }
     if (this.clientStepMode() === 'new-client') {
       await this.createClientForOrder();
+      return;
+    }
+    if (this.clientStepMode() === 'edit-client') {
+      await this.updateClientForOrder();
       return;
     }
 
@@ -1891,12 +1915,47 @@ export class ServiceOrdersPage {
     }
   }
 
+  async updateClientForOrder(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const clientId = this.editingClientId();
+    const { name, phone, email, personType, document } = this.newClientForm.getRawValue();
+    if (!company || !clientId || this.newClientForm.invalid || this.clientSaving()) return;
+    if (!this.isValidClientDocument(document, personType)) {
+      this.clientStepError.set(personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.');
+      return;
+    }
+    this.clientSaving.set(true);
+    this.clientStepError.set('');
+    try {
+      await this.clientsService.update(company, clientId, name, phone, email, personType, document);
+      if (company !== this.auth.activeCompanyId()) return;
+      const updated = {
+        name: name.trim(),
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        person_type: personType,
+        document: document.trim() || null,
+      };
+      this.clients.update((items) => items.map((item) => item.id === clientId ? { ...item, ...updated } : item));
+      this.clientSearch.set(updated.name);
+      this.editingClientId.set(null);
+      this.clientStepMode.set('select');
+      this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+    } catch (error) {
+      this.clientStepError.set(error instanceof Error ? error.message : 'Não foi possível atualizar o cliente.');
+    } finally {
+      this.clientSaving.set(false);
+    }
+  }
+
   backClientStep(): void {
     if (this.clientStepMode() === 'devices') {
       this.clientStepMode.set('select');
       this.selectedDeviceId.set(null);
       return;
     }
+    this.editingClientId.set(null);
+    this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
     this.clientStepMode.set('select');
     this.clientStepError.set('');
   }

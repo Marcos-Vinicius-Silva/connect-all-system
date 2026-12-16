@@ -156,8 +156,8 @@ interface ServiceOrderRow extends OrderAssignment {
   service_order_items?: ServiceOrderItem[];
   service_order_photos?: ServiceOrderPhotoRow[];
   clients:
-    | { id: string; name: string; phone: string | null }
-    | Array<{ id: string; name: string; phone: string | null }>
+    | { id: string; name: string; phone: string | null; email?: string | null; person_type?: 'fisica' | 'juridica'; document?: string | null; created_by?: string }
+    | Array<{ id: string; name: string; phone: string | null; email?: string | null; person_type?: 'fisica' | 'juridica'; document?: string | null; created_by?: string }>
     | null;
 }
 
@@ -184,6 +184,10 @@ export interface ServiceOrder extends OrderAssignment {
     id: string;
     name: string;
     phone: string | null;
+    email?: string | null;
+    person_type?: 'fisica' | 'juridica';
+    document?: string | null;
+    created_by?: string;
   } | null;
 }
 
@@ -435,7 +439,7 @@ export class ServiceOrders {
       .from('service_orders')
       .select(
         orderId
-          ? '*, clients(id, name, phone), service_order_photos(photo_type, storage_path), service_order_items(id, item_type, description, quantity, unit_price_cents, supplier)'
+          ? '*, clients(id, name, phone, email, person_type, document, created_by), service_order_photos(photo_type, storage_path), service_order_items(id, item_type, description, quantity, unit_price_cents, supplier)'
           : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, created_by, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
       )
       .eq('company_id', companyId)

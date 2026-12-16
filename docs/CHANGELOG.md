@@ -177,7 +177,7 @@
 
 ## Versão e atualização
 
-- Mostrada a versão 1.0.3 no submenu inferior da navegação.
+- Mostrada a versão 1.0.4 no submenu inferior da navegação.
 - A publicação no Vercel fornece novo HTML e novos nomes hashados; o HTML revalida a versão antes de ser reutilizado.
 
 ## Modal de OS e edição de clientes
@@ -185,3 +185,4 @@
 - Bloqueada a rolagem de fundo enquanto um modal está aberto e contido o gesto de scroll na etapa do modal de nova OS.
 - Adicionada edição de clientes criados pela conta atual, nas listas móvel e desktop.
 - Criada a migration `202612160005_add_secure_client_updates.sql` para validar e salvar os dados normalizados com acesso restrito ao autor.
+- Disponibilizada a edição do cliente também na seleção inicial e nos detalhes da OS.
