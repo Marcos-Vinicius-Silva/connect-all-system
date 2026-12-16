@@ -87,7 +87,7 @@ export class Dashboard {
     { status: 'aberta', label: 'Ordens abertas', icon: 'bi-clipboard-check' },
     { status: 'em_diagnostico', label: 'Em diagnóstico', icon: 'bi-search' },
     { status: 'aguardando_aprovacao', label: 'Aguardando aprovação', icon: 'bi-hourglass-split' },
-    { status: 'em_reparo', label: 'Em reparo', icon: 'bi-tools' },
+    { status: 'em_reparo', label: 'Em serviço', icon: 'bi-tools' },
     { status: 'pronta', label: 'Prontas para retirada', icon: 'bi-bag-check' },
   ] as const;
 

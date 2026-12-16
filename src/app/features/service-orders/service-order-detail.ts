@@ -608,10 +608,12 @@ export class ServiceOrderDetail {
     const order = this.details()?.order;
     if (!order) return [];
     const transitions = serviceOrderTransitions[order.status];
-    if (this.canManage()) return transitions;
-    if (this.role() === 'employee') return transitions.filter((status) => status === 'entregue');
+    const payment = this.paymentsPanel()?.snapshot();
+    const paidEligible = payment?.total != null && payment.received === payment.total;
+    if (this.canManage()) return transitions.filter((status) => status !== 'pago' || paidEligible);
+    if (this.role() === 'employee') return transitions.filter((status) => status === 'entregue' || (status === 'pago' && paidEligible));
     if (this.role() === 'manager')
-      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada');
+      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada' && status !== 'pago');
     return [];
   });
   readonly sectionLabels = {
@@ -642,8 +644,9 @@ export class ServiceOrderDetail {
     if (status === 'entregue') return 'Atendimento entregue. Consulte a garantia, se necessário.';
     if (status === 'cancelada') return 'Atendimento encerrado por cancelamento.';
     if (status === 'pronta') return 'Combine a retirada e registre a entrega do aparelho.';
+    if (status === 'pago') return 'Pagamento confirmado. Combine a retirada e registre a entrega do aparelho.';
     if (status === 'em_reparo')
-      return 'Conclua o reparo e, após os testes, marque o aparelho como pronto.';
+      return 'Conclua o reparo e, após os testes, marque a OS como concluída.';
     if (status === 'aberta') return 'Inicie o diagnóstico do aparelho.';
 
     const panel = this.quotePanel();
@@ -668,10 +671,10 @@ export class ServiceOrderDetail {
     const allowed = this.nextStatuses();
     if (status === 'aberta' && allowed.includes('em_diagnostico'))
       return { label: 'Iniciar diagnóstico', status: 'em_diagnostico' } as const;
-    if (status === 'pronta' && allowed.includes('entregue'))
+    if ((status === 'pronta' || status === 'pago') && allowed.includes('entregue'))
       return { label: 'Registrar retirada', status: 'entregue' } as const;
     if (status === 'em_reparo' && allowed.includes('pronta'))
-      return { label: 'Marcar como pronta', status: 'pronta' } as const;
+      return { label: 'Concluir reparo', status: 'pronta' } as const;
     if (status !== 'em_diagnostico' && status !== 'aguardando_aprovacao') return null;
     const panel = this.quotePanel();
     if (!panel || panel.loading() || panel.failed()) return null;

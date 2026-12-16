@@ -24,6 +24,7 @@ export function isCompletionOverdue(
     !!order.completion_due_on &&
     order.completion_due_on < today &&
     order.status !== 'pronta' &&
+    order.status !== 'pago' &&
     order.status !== 'entregue' &&
     order.status !== 'cancelada'
   );

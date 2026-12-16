@@ -8,6 +8,7 @@ export type ServiceOrderStatus =
   | 'aguardando_aprovacao'
   | 'em_reparo'
   | 'pronta'
+  | 'pago'
   | 'entregue'
   | 'cancelada';
 
@@ -15,8 +16,9 @@ export const serviceOrderStatusLabels: Record<ServiceOrderStatus, string> = {
   aberta: 'Aberta',
   em_diagnostico: 'Em diagnóstico',
   aguardando_aprovacao: 'Aguardando aprovação',
-  em_reparo: 'Em reparo',
-  pronta: 'Pronta',
+  em_reparo: 'Em serviço',
+  pronta: 'Concluído',
+  pago: 'Pago',
   entregue: 'Entregue',
   cancelada: 'Cancelada',
 };
@@ -26,7 +28,8 @@ export const serviceOrderTransitions: Record<ServiceOrderStatus, readonly Servic
   em_diagnostico: ['aguardando_aprovacao', 'em_reparo', 'cancelada'],
   aguardando_aprovacao: ['em_diagnostico', 'em_reparo', 'cancelada'],
   em_reparo: ['pronta', 'cancelada'],
-  pronta: ['em_reparo', 'entregue', 'cancelada'],
+  pronta: ['em_reparo', 'pago', 'entregue', 'cancelada'],
+  pago: ['entregue', 'cancelada'],
   entregue: [],
   cancelada: [],
 };
@@ -229,6 +232,14 @@ export class ServiceOrders {
       .eq('status', status);
     if (error || count === null) throw new Error('Não foi possível carregar o indicador.');
     return count;
+  }
+
+  async paymentBalance(company: string, order_ref: string): Promise<{ total: number | null; received: number }> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('read_order_payments', { company, order_ref });
+    if (error || !data) throw new Error('Não foi possível verificar o saldo da OS.');
+    return { total: data.total == null ? null : Number(data.total), received: Number(data.received ?? 0) };
   }
 
   list(companyId: string): Promise<ServiceOrder[]> {

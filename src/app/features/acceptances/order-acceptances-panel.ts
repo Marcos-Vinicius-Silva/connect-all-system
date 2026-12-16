@@ -107,7 +107,7 @@ export class OrderAcceptancesPanel {
   );
   readonly canIssuePickup = computed(
     () =>
-      ['pronta', 'entregue'].includes(this.status()) &&
+      ['pronta', 'pago', 'entregue'].includes(this.status()) &&
       !this.entries().some((entry) => entry.stage === 'pickup' && entry.current_cycle),
   );
 

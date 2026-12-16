@@ -24,7 +24,7 @@ import { AlertBanner } from '../../shared/alert-banner';
           @if (
             order.status !== 'entregue' &&
             order.status !== 'cancelada' &&
-            (order.status !== 'pronta' || order.pickup_on)
+            (!(order.status === 'pronta' || order.status === 'pago') || order.pickup_on)
           ) {
             <h2>Previsão de retirada</h2>
             @if (order.pickup_on; as date) {

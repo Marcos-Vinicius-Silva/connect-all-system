@@ -67,7 +67,7 @@ describe('Acompanhamento público da OS', () => {
 
     expect(lookup).toHaveBeenCalledWith(token);
     expect(harness.routeNativeElement?.textContent).toContain('OS 00042');
-    expect(harness.routeNativeElement?.textContent).toContain('Em reparo');
+    expect(harness.routeNativeElement?.textContent).toContain('Em serviço');
     expect(harness.routeNativeElement?.querySelector('time')?.textContent).toBe('10/12/2026');
   });
 

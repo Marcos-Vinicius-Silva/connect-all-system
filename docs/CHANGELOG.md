@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Status e layout da abertura de OS
+
+- Corrigidos os cartões de cliente que empilhavam avatar e dados e cortavam a lista no modal móvel.
+- Atualizados os rótulos para Em serviço e Concluído; adicionado Pago com habilitação condicionada ao saldo zerado.
+- Adicionado o filtro Pago na lista e atualizados fila de retirada, previsão e indicadores.
+- Estorno ou aumento do total retorna uma OS paga para Concluído.
+
 ## Etapas adicionais na abertura da OS
 
 - Adicionadas seleção de serviços do catálogo da loja, peças do estoque e peças avulsas com fornecedor opcional.

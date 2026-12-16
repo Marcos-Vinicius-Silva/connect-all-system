@@ -81,15 +81,19 @@
 }
 .client-results {
   display: grid;
-  max-height: 12rem;
+  max-height: min(52vh, 34rem);
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.client-results button {
-  display: grid;
-  gap: 0.1rem;
+.client-step .client-results > button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
   padding: 0.65rem 0.75rem;
   border: 0;
   border-bottom: 1px solid var(--border);
@@ -97,11 +101,28 @@
   color: var(--text);
   text-align: left;
 }
-.client-results button:last-child {
+.client-step .client-results > button:last-child {
   border-bottom: 0;
 }
-.client-results button:hover {
+.client-step .client-results > button:hover,
+.client-step .client-results > button.selected {
   background: var(--accent-soft);
+}
+.client-step .client-results > button .client-avatar {
+  flex: 0 0 3.25rem;
+}
+.client-step .client-results > button .client-card-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.client-step .client-results > button .client-card-copy > span {
+  overflow-wrap: anywhere;
+}
+.client-step .client-results > button .client-check {
+  flex: none;
+  margin-left: auto;
 }
 .client-results span,
 .client-results small {
@@ -197,7 +218,8 @@
   color: var(--status-waiting-text);
 }
 .status[data-status='pronta'],
-.status[data-status='entregue'] {
+.status[data-status='entregue'],
+.status[data-status='pago'] {
   background: var(--status-ready-bg);
   color: var(--status-ready-text);
 }

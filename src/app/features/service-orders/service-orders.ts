@@ -721,7 +721,8 @@ import { availableUnits, Stock, StockPart } from '../../core/services/stock';
                 class="status-menu-option"
                 [class.status-menu-current]="status === order.status"
                 [attr.aria-checked]="status === order.status"
-                [disabled]="status === order.status || statusSavingId() === order.id"
+                [disabled]="status === order.status || statusSavingId() === order.id || (status === 'pago' && !paidStatusEligible())"
+                [attr.title]="status === 'pago' && !paidStatusEligible() ? 'O saldo precisa estar zerado para marcar a OS como paga.' : null"
                 (click)="selectOrderStatus(order, status)"
               >
                 <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
@@ -892,6 +893,7 @@ export class ServiceOrdersPage {
   readonly statusMenuOrderId = signal<string | null>(null);
   readonly statusMenuPosition = signal<{ top: number; left: number; maxHeight: number } | null>(null);
   readonly statusSavingId = signal<string | null>(null);
+  readonly paidStatusEligible = signal(false);
   readonly statusError = signal('');
   readonly cancelingOrderId = signal<string | null>(null);
   readonly cancelReason = signal('');
@@ -1015,9 +1017,9 @@ export class ServiceOrdersPage {
     const transitions = serviceOrderTransitions[order.status];
     const role = this.auth.activeMembership()?.role;
     if (role === 'owner' || role === 'admin') return [...transitions];
-    if (role === 'employee') return transitions.filter((status) => status === 'entregue');
+    if (role === 'employee') return transitions.filter((status) => status === 'entregue' || status === 'pago');
     if (role === 'manager')
-      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada');
+      return transitions.filter((status) => status !== 'entregue' && status !== 'cancelada' && status !== 'pago');
     return [];
   }
 
@@ -1028,13 +1030,14 @@ export class ServiceOrdersPage {
       aguardando_aprovacao: 'bi-box-seam',
       em_reparo: 'bi-wrench',
       pronta: 'bi-check-circle',
+      pago: 'bi-currency-dollar',
       entregue: 'bi-check2-circle',
       cancelada: 'bi-x-circle',
     };
     return icons[status];
   }
 
-  toggleStatusMenu(order: ServiceOrder, event: Event): void {
+  async toggleStatusMenu(order: ServiceOrder, event: Event): Promise<void> {
     if (!this.canChangeOrderStatus(order) || this.statusSavingId()) return;
     if (this.statusMenuOrderId() === order.id) {
       this.closeStatusMenu();
@@ -1043,13 +1046,27 @@ export class ServiceOrdersPage {
     const trigger = event.currentTarget;
     if (!(trigger instanceof HTMLElement)) return;
     this.statusMenuOrderId.set(order.id);
+    this.paidStatusEligible.set(false);
     this.statusError.set('');
     this.cancelingOrderId.set(null);
     this.cancelReason.set('');
     this.positionStatusMenu(order, trigger);
+    const role = this.auth.activeMembership()?.role;
+    const company = this.auth.activeCompanyId();
+    if (company && (role === 'owner' || role === 'admin' || role === 'employee')) {
+      try {
+        const balance = await this.ordersService.paymentBalance(company, order.id);
+        if (this.statusMenuOrderId() !== order.id) return;
+        this.paidStatusEligible.set(balance.total !== null && balance.received === balance.total);
+      } catch {
+        if (this.statusMenuOrderId() === order.id)
+          this.statusError.set('Não foi possível verificar o saldo para liberar o status Pago.');
+      }
+    }
   }
 
   selectOrderStatus(order: ServiceOrder, status: ServiceOrderStatus): void {
+    if (status === 'pago' && !this.paidStatusEligible()) return;
     if (!this.allowedOrderTransitions(order).includes(status)) return;
     if (status === 'cancelada') {
       this.cancelingOrderId.set(order.id);
@@ -1303,7 +1320,7 @@ export class ServiceOrdersPage {
     );
     return {
       active: activeOrders.length,
-      ready: activeOrders.filter((order) => order.status === 'pronta').length,
+      ready: activeOrders.filter((order) => order.status === 'pronta' || order.status === 'pago').length,
       overdue: activeOrders.filter((order) => this.overdue(order)).length,
       unassigned: activeOrders.filter((order) => !order.assigned_to).length,
     };
@@ -1315,9 +1332,9 @@ export class ServiceOrdersPage {
   ): boolean {
     if (queue === 'all') return true;
     if (queue === 'trash') return status === 'cancelada';
-    if (queue === 'pickup') return status === 'pronta';
+    if (queue === 'pickup') return status === 'pronta' || status === 'pago';
     const closed = status === 'entregue' || status === 'cancelada';
-    if (queue === 'overdue') return !closed && status !== 'pronta';
+    if (queue === 'overdue') return !closed && status !== 'pronta' && status !== 'pago';
     return queue === 'closed' ? closed : !closed;
   }
 

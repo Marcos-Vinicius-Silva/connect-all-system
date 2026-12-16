@@ -1,5 +1,9 @@
 # Progresso
 
+## Status e cartões de cliente
+
+Corrigido o layout dos clientes no modal de nova OS: avatar e dados ficam lado a lado e a lista tem rolagem maior. Na lista e no menu de mudança de status, “Em reparo” aparece como “Em serviço” e “Pronta” como “Concluído”. “Pago” é um status disponível apenas com saldo zerado, validado no servidor; estorno ou mudança do total reabre a OS como Concluído. O status Pago aparece nos filtros e na fila de retirada. Migrations `202612160003_add_paid_service_order_status.sql` e `202612160004_add_paid_service_order_transitions.sql` aplicadas ao Supabase. Build, lint, 13 testes unitários e 16 cenários Playwright em Chromium desktop/mobile passaram.
+
 ## Serviços, peças e responsáveis na abertura da OS
 
 A nova OS inclui seleção de serviços do catálogo da loja, criação de serviço com valor, peças do estoque ou avulsas, fornecedor opcional, pagamento inicial opcional, recebedor e executor. O total e os itens são preservados no atendimento, e peças de estoque são reservadas junto com a criação da OS. Foi ajustada a apresentação do diálogo para ocupar toda a largura e altura do celular em todas as etapas. Migration `202612160002_add_service_order_services_and_opening_details.sql` aplicada e registrada no Supabase. Verificação concluída: build, lint, 13 testes unitários e 14 cenários Playwright em Chromium desktop e mobile.

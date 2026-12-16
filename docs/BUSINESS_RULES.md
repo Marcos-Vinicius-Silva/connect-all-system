@@ -24,9 +24,12 @@ As mudanças de status dependem do perfil na loja. Aguardando aprovação é um 
 | Aberta                | Em diagnóstico, Cancelada                  |
 | Em diagnóstico        | Aguardando aprovação, Em reparo, Cancelada |
 | Aguardando aprovação  | Em diagnóstico, Em reparo, Cancelada       |
-| Em reparo             | Pronta, Cancelada                          |
-| Pronta                | Em reparo, Entregue, Cancelada             |
+| Em serviço            | Concluído, Cancelada                       |
+| Concluído             | Em serviço, Pago, Entregue, Cancelada      |
+| Pago                  | Entregue, Cancelada                        |
 | Entregue ou Cancelada | Nenhum                                     |
+
+“Em serviço” e “Concluído” são os rótulos de “Em reparo” e “Pronta” já existentes. “Pago” só pode ser definido por proprietário, administrador ou atendente quando o total conhecido estiver totalmente recebido. A OS paga continua aguardando a retirada; estorno ou aumento do total reabre o status como Concluído.
 
 O cadastro da OS pode registrar o defeito informado, a conferência de acessórios e testes na entrada, fotos e um laudo final opcional. Proprietários, administradores e técnicos podem revisar o laudo na OS. A OS referencia um aparelho cadastrado para o mesmo cliente e loja.
 

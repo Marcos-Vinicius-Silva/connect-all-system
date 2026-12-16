@@ -7,6 +7,7 @@ const deviceId = '66666666-6666-4666-8666-666666666666';
 const serviceId = '88888888-8888-4888-8888-888888888888';
 const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
+let paymentSnapshot = { total: 7000, received: 0, payments: [] as unknown[] };
 
 const orders = Array.from({ length: 53 }, (_, index) => ({
   id: `44444444-4444-4444-8444-${String(index + 1).padStart(12, '0')}`,
@@ -42,6 +43,7 @@ const orders = Array.from({ length: 53 }, (_, index) => ({
 test.describe('Lista de ordens responsiva', () => {
   test.beforeEach(async ({ page }) => {
     createdOrderPayload = null;
+    paymentSnapshot = { total: 7000, received: 0, payments: [] };
     const session = {
       access_token: 'e2e-access-token',
       token_type: 'bearer',
@@ -84,6 +86,8 @@ test.describe('Lista de ordens responsiva', () => {
         await route.fulfill({ json: [{ user_id: userId, display_name: 'Técnico Teste', assignable: true }], headers });
       } else if (url.includes('/rpc/list_order_intake_members')) {
         await route.fulfill({ json: [{ user_id: userId, display_name: 'Responsável Teste', role: 'owner' }], headers });
+      } else if (url.includes('/rpc/read_order_payments')) {
+        await route.fulfill({ json: paymentSnapshot, headers });
       } else if (url.includes('/rpc/change_service_order_status')) {
         await route.fulfill({ json: null, headers });
       } else if (url.includes('/rpc/create_service_order_with_details')) {
@@ -191,6 +195,14 @@ test.describe('Lista de ordens responsiva', () => {
     await page.getByRole('button', { name: 'Nova ordem' }).click();
     const bounds = await page.getByRole('dialog', { name: 'Nova Ordem de Serviço' }).evaluate((dialog) => ({ width: dialog.getBoundingClientRect().width, viewport: document.documentElement.clientWidth }));
     expect(bounds.width).toBeCloseTo(bounds.viewport, 0);
+    const clientCard = page.locator('.client-results > button').first();
+    const cardLayout = await clientCard.evaluate((card) => {
+      const avatar = card.querySelector('.client-avatar')!.getBoundingClientRect();
+      const copy = card.querySelector('.client-card-copy')!.getBoundingClientRect();
+      return { avatarRight: avatar.right, copyLeft: copy.left, cardBottom: card.getBoundingClientRect().bottom, copyBottom: copy.bottom };
+    });
+    expect(cardLayout.copyLeft).toBeGreaterThan(cardLayout.avatarRight);
+    expect(cardLayout.copyBottom).toBeLessThanOrEqual(cardLayout.cardBottom);
   });
 
   test('apresenta cartões e paginação sem rolagem horizontal', async ({ page }, testInfo) => {
@@ -238,6 +250,28 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.order-item')).toHaveCount(3);
   });
 
+  test('só habilita Pago com saldo zerado e oferece o filtro de status', async ({ page }) => {
+    await page.goto('/ordens');
+    const paidOrder = page.locator('.order-item').filter({ hasText: '#00198' });
+    await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
+    const menu = page.getByRole('menu', { name: 'Status da OS 00198' });
+    await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeDisabled();
+    await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
+
+    paymentSnapshot = { total: 7000, received: 7000, payments: [] };
+    await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
+    await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeEnabled();
+    const changeRequest = page.waitForRequest((request) => request.url().includes('/rpc/change_service_order_status'));
+    await menu.getByRole('menuitemradio', { name: 'Pago' }).click();
+    expect((await changeRequest).postDataJSON()).toMatchObject({ expected_status: 'pronta', target_status: 'pago' });
+    await expect(paidOrder.getByText('Pago', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.locator('.order-filter-panel select').nth(1).selectOption('pago');
+    await expect(page.locator('.order-item')).toHaveCount(1);
+    await expect(page.locator('.order-item')).toContainText('Pago');
+  });
+
   test('filtra OS canceladas pela aba Lixeira', async ({ page }) => {
     await page.goto('/ordens');
     await page.getByRole('button', { name: /Lixeira/ }).click();
@@ -255,8 +289,8 @@ test.describe('Lista de ordens responsiva', () => {
     await orderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
 
     const menu = page.getByRole('menu', { name: 'Status da OS 00197' });
-    await expect(menu.getByRole('menuitemradio', { name: 'Em reparo' })).toBeDisabled();
-    await expect(menu.getByRole('menuitemradio', { name: 'Pronta' })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Em serviço' })).toBeDisabled();
+    await expect(menu.getByRole('menuitemradio', { name: 'Concluído' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Cancelada' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Entregue' })).toHaveCount(0);
     const menuBounds = await menu.evaluate((element) => {
