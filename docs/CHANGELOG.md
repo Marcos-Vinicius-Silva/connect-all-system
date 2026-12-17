@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Valor financeiro na listagem da OS (local 1.0.10)
+
+- Incluído no cartão o valor vigente da OS, com **A orçar** para ordens sem total definido.
+- O valor usa o mesmo cálculo financeiro da tela de pagamentos e atualiza após alterações pelo atalho da lista.
+- Criada função segura no Supabase para consultar os totais em lote por loja; execução liberada apenas para usuários autenticados vinculados à empresa.
+- Build, lint e 13 testes unitários passaram; 4 cenários Playwright desktop/mobile passaram.
+
 ## Estoque e filtros rápidos por status (local 1.0.9)
 
 - Reservas de peças são baixadas automaticamente ao marcar a OS como Concluído ou Pago, com ajuste atômico do saldo e registro no histórico do estoque.

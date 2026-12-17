@@ -1,5 +1,9 @@
 # Progresso
 
+## Valor financeiro na listagem da OS (local)
+
+Os cartões da listagem mostram o valor atual definido para a OS, priorizando o orçamento aprovado mais recente, ou exibem **A orçar** quando não há total. A consulta em lote é autorizada por empresa e reaproveita o mesmo cálculo do financeiro. Alterações de pagamento no atalho atualizam os cartões. Migration `202612170001_read_service_order_totals.sql` aplicada ao Supabase Connect All System; privilégio autenticado/anônimo e validação de empresa conferidos. Versão local 1.0.10. Build, lint e 13 testes unitários passaram; Playwright desktop/mobile: 4 cenários passaram.
+
 ## Baixa automática de peças e filtros rápidos por status (local)
 
 Ao mudar uma OS para **Concluído** ou **Pago**, as peças reservadas são baixadas automaticamente, em transação única, com registro de movimentação e sem dupla baixa. Os filtros dos seis status ficam visíveis na lista. O menu explica o saldo ou orçamento que impede marcar Pago. Migration `202612160009_consume_stock_on_completion_or_payment.sql` aplicada no Supabase Connect All System e trigger conferido. Versão local 1.0.9. Build, lint e 13 testes unitários passaram; Playwright desktop/mobile: 49 passaram e 11 foram ignorados por exigirem autenticação E2E.

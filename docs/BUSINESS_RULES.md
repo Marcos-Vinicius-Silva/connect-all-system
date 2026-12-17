@@ -72,6 +72,8 @@ Proprietários, administradores e atendentes registram e consultam sinais e paga
 
 O registro usa centavos, bloqueia duplicidade no reenvio da mesma operação e impede um novo pagamento acima do saldo conhecido. Estornos preservam o lançamento original e retiram seu valor do recebido. Se uma revisão aprovada reduzir o total abaixo do recebido, a diferença aparece como valor recebido a maior.
 
+Na listagem, a OS mostra o total financeiro vigente (o do orçamento aprovado mais recente ou o valor combinado). Quando não há total definido, mostra **A orçar**.
+
 ## Aceite na entrada e na retirada
 
 A equipe gera links independentes nos detalhes da OS. O aceite de entrada preserva os dados do modelo, dos acessórios e dos testes exibidos quando o link foi emitido. A confirmação de retirada é habilitada após a OS ficar pronta e pode ser registrada após a entrega. Se o reparo reabrir, o link pendente fica indisponível e uma nova etapa pronta permite emitir outro. A confirmação exige nome informado e aceite expresso, com data registrada pelo banco. A consulta pública apresenta somente os dados do termo e o horário da confirmação.

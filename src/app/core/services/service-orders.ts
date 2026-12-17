@@ -194,6 +194,7 @@ export interface ServiceOrder extends OrderAssignment {
   created_at: string;
   created_by?: string;
   received_by?: string | null;
+  total_cents?: number | null;
   service_order_items?: ServiceOrderItem[];
   photo_urls: {
     antes: string | null;
@@ -265,8 +266,25 @@ export class ServiceOrders {
     return { total: data.total == null ? null : Number(data.total), received: Number(data.received ?? 0) };
   }
 
-  list(companyId: string): Promise<ServiceOrder[]> {
-    return this.fetchOrders(companyId);
+  async list(companyId: string): Promise<ServiceOrder[]> {
+    const [orders, totals] = await Promise.all([
+      this.fetchOrders(companyId),
+      this.listTotals(companyId),
+    ]);
+    return orders.map((order) => ({ ...order, total_cents: totals[order.id] ?? null }));
+  }
+
+  async listTotals(companyId: string): Promise<Record<string, number>> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('read_service_order_totals', { company: companyId });
+    if (error) throw new Error('Não foi possível carregar os valores das ordens.');
+    return Object.fromEntries(
+      ((data ?? []) as Array<{ service_order_id: string; total: number | string }>).map((row) => [
+        row.service_order_id,
+        Number(row.total),
+      ]),
+    );
   }
 
   async listForAudit(

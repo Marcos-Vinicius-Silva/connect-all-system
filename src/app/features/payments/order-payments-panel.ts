@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   OrderPayments,
@@ -144,6 +144,7 @@ export class OrderPaymentsPanel {
   readonly order = input.required<string>();
   readonly manage = input.required<boolean>();
   readonly cancelled = input.required<boolean>();
+  readonly changed = output<void>();
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly notice = signal<AlertMessage | null>(null);
@@ -260,6 +261,7 @@ export class OrderPaymentsPanel {
     try {
       await operation(this.company(), this.order());
       if (request !== this.request) return;
+      this.changed.emit();
       onSuccess?.();
       this.notice.set({ text: success, tone: 'success' });
       await this.load();

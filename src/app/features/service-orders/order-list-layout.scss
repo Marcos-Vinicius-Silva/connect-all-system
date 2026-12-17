@@ -347,6 +347,24 @@
   font-size: 0.75rem;
 }
 
+.order-value {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  color: var(--text);
+  background: var(--control-track);
+  font-size: 0.78rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.order-value-unquoted {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .order-customer {
   color: var(--text);
   font-size: 1.05rem;

@@ -658,6 +658,9 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                         <i class="bi bi-image" aria-hidden="true"></i> {{ photoCount(order) }}
                       </span>
                     }
+                    <span class="order-value" [class.order-value-unquoted]="order.total_cents == null">
+                      {{ order.total_cents == null ? 'A orçar' : openingMoney(order.total_cents) }}
+                    </span>
                   </div>
                   <a class="order-customer" [routerLink]="['./', order.id]" [state]="navigationState()">
                     {{ order.clients?.name ?? 'Cliente não informado' }}
@@ -859,6 +862,7 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                     [order]="order.id"
                     [manage]="canManageQuick()"
                     [cancelled]="order.status === 'cancelada'"
+                    (changed)="reload()"
                   />
                 }
               </details>
