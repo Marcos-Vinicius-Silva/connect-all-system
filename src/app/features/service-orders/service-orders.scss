@@ -348,6 +348,13 @@ time {
   overflow-wrap: anywhere;
 }
 
+.board-order-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .board-order:hover {
   border-color: var(--accent);
 }

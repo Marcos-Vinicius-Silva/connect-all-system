@@ -195,6 +195,7 @@ export interface ServiceOrder extends OrderAssignment {
   created_by?: string;
   received_by?: string | null;
   service_order_items?: ServiceOrderItem[];
+  total_cents?: number | null;
   photo_urls: {
     antes: string | null;
     depois: string | null;
@@ -265,8 +266,32 @@ export class ServiceOrders {
     return { total: data.total == null ? null : Number(data.total), received: Number(data.received ?? 0) };
   }
 
-  list(companyId: string): Promise<ServiceOrder[]> {
-    return this.fetchOrders(companyId);
+  async list(companyId: string): Promise<ServiceOrder[]> {
+    const [orders, totals] = await Promise.all([
+      this.fetchOrders(companyId),
+      this.listTotals(companyId),
+    ]);
+    if (!totals) return orders;
+    return orders.map((order) => ({
+      ...order,
+      total_cents: totals.get(order.id) ?? null,
+    }));
+  }
+
+  private async listTotals(companyId: string): Promise<Map<string, number | null> | null> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+    const { data, error } = await client.rpc('list_service_order_totals', { company: companyId });
+    const missingFunction =
+      error?.code === 'PGRST202' ||
+      error?.code === '42883' ||
+      /could not find the function|list_service_order_totals/i.test(error?.message ?? '');
+    if (missingFunction) return null;
+    if (error) throw new Error('Não foi possível carregar os valores das ordens.');
+    const rows = (data ?? []) as Array<{ order_id: string; total: number | string | null }>;
+    return new Map(
+      rows.map((row) => [row.order_id, row.total == null ? null : Number(row.total)]),
+    );
   }
 
   async listForAudit(
@@ -459,7 +484,7 @@ export class ServiceOrders {
       .select(
         orderId
           ? '*, clients(id, name, phone, email, person_type, document, created_by), service_order_photos(photo_type, storage_path), service_order_items(id, item_type, description, quantity, unit_price_cents, supplier)'
-          : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, created_by, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path)',
+          : 'id, number, status, problem_description, internal_notes, device_model, device_id, final_report, received_accessories, intake_checks, created_at, created_by, assigned_to, completion_due_on, clients(id, name, phone), service_order_photos(photo_type, storage_path), service_order_items(quantity, unit_price_cents)',
       )
       .eq('company_id', companyId)
       .order('created_at', { ascending: false });

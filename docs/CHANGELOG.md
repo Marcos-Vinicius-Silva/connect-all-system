@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## Valor da OS no cartão
+
+- O cartão da lista e o quadro por status exibem o total da OS no canto superior direito, em reais.
+- O valor vem do saldo financeiro da loja no Supabase (orçamento aprovado ou total combinado). Se essa consulta ainda não estiver publicada, a lista usa a soma dos itens gravados na OS.
+- Migration `202612170001_list_service_order_totals.sql` libera a consulta apenas para membros da empresa.
+
 ## Prévia do WhatsApp e controles de status
 
 - Adicionadas metatags Open Graph com imagem PNG do ícone para prévias de links compartilhados.

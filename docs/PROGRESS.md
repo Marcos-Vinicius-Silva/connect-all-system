@@ -1,5 +1,9 @@
 # Progresso
 
+## Valor da OS na lista
+
+Os cartões da lista e do quadro mostram o total em BRL no canto superior direito. A consulta `list_service_order_totals` usa o mesmo total do financeiro: orçamento aprovado ou valor combinado. Membros da empresa podem ler esses totais; o detalhe dos pagamentos continua restrito. Enquanto a migration `202612170001_list_service_order_totals.sql` não estiver aplicada no Supabase, a lista soma os itens já gravados na OS.
+
 ## Prévia do WhatsApp e status no detalhe (publicado)
 
 Adicionada imagem PNG do ícone em 512×512 e metadados Open Graph com o endereço `connect-all-system.vercel.app`, para o WhatsApp montar a prévia do link. O seletor de status no detalhe usa o mesmo botão colorido e o mesmo menu de seis estados da listagem. O menu e os diálogos fecham ao clicar fora. Versão 1.0.8 publicada em https://connect-all-system.vercel.app/ pelo commit `449ff14`. A página e a imagem OG responderam HTTP 200. Build, lint e 13 testes unitários passaram; Playwright confirmou os novos fluxos em desktop e mobile (7 passaram, 1 ignorado por o modal ocupar a tela inteira no mobile).

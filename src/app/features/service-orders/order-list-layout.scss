@@ -319,6 +319,21 @@
   font-size: 0.75rem;
 }
 
+.order-card-meta .order-total,
+.board-order-head .order-total {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.order-total[data-defined='false'] {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
 .order-customer {
   color: var(--text);
   font-size: 1.05rem;

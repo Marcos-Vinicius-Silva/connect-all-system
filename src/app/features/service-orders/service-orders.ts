@@ -58,7 +58,9 @@ import { OrderQuotes } from '../../core/services/order-quotes';
     <section class="orders-page" aria-labelledby="orders-title">
       <header class="page-heading">
         <div class="heading-copy">
-          <span class="heading-icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+          <span class="heading-icon" aria-hidden="true"
+            ><i class="bi bi-file-earmark-text"></i
+          ></span>
           <div>
             <p class="eyebrow">ATENDIMENTO</p>
             <h1 id="orders-title">Ordens de serviço</h1>
@@ -130,211 +132,864 @@ import { OrderQuotes } from '../../core/services/order-quotes';
           @if (!orderDetailsStep()) {
             @if (orderServicesStep()) {
               <section class="opening-services-step" aria-labelledby="opening-services-title">
-                <div class="step-intro"><h3 id="opening-services-title">Serviços e valores</h3><p>Selecione os serviços, peças e responsáveis pelo atendimento.</p></div>
+                <div class="step-intro">
+                  <h3 id="opening-services-title">Serviços e valores</h3>
+                  <p>Selecione os serviços, peças e responsáveis pelo atendimento.</p>
+                </div>
                 <article class="opening-card service-picker-card">
-                  <div class="service-picker-heading"><strong>Selecione os serviços</strong><button type="button" class="outline-service" (click)="showNewCatalogService.set(!showNewCatalogService())"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo serviço</button></div>
-                  <label class="service-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar serviço</span><input type="search" [value]="serviceSearch()" (input)="serviceSearch.set(searchInput($event))" placeholder="Buscar serviço, ex.: troca de tela" /></label>
-                  @if (catalogLoading()) { <p class="client-empty">Carregando serviços...</p> }
-                  @else if (filteredServiceCatalog().length) {
-                    <div class="service-catalog-list" role="group" aria-label="Catálogo de serviços">
-                      @for (item of filteredServiceCatalog(); track item.id) {<label class="service-catalog-item"><input type="checkbox" [checked]="selectedServiceIds().includes(item.id)" (change)="toggleCatalogService(item)"/><span>{{ item.name }}</span><strong>{{ openingMoney(item.price_cents) }}</strong></label>}
+                  <div class="service-picker-heading">
+                    <strong>Selecione os serviços</strong
+                    ><button
+                      type="button"
+                      class="outline-service"
+                      (click)="showNewCatalogService.set(!showNewCatalogService())"
+                    >
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i> Novo serviço
+                    </button>
+                  </div>
+                  <label class="service-search"
+                    ><i class="bi bi-search" aria-hidden="true"></i
+                    ><span class="visually-hidden">Buscar serviço</span
+                    ><input
+                      type="search"
+                      [value]="serviceSearch()"
+                      (input)="serviceSearch.set(searchInput($event))"
+                      placeholder="Buscar serviço, ex.: troca de tela"
+                  /></label>
+                  @if (catalogLoading()) {
+                    <p class="client-empty">Carregando serviços...</p>
+                  } @else if (filteredServiceCatalog().length) {
+                    <div
+                      class="service-catalog-list"
+                      role="group"
+                      aria-label="Catálogo de serviços"
+                    >
+                      @for (item of filteredServiceCatalog(); track item.id) {
+                        <label class="service-catalog-item"
+                          ><input
+                            type="checkbox"
+                            [checked]="selectedServiceIds().includes(item.id)"
+                            (change)="toggleCatalogService(item)"
+                          /><span>{{ item.name }}</span
+                          ><strong>{{ openingMoney(item.price_cents) }}</strong></label
+                        >
+                      }
                     </div>
-                  } @else { <p class="client-empty">Nenhum serviço no catálogo. Cadastre um serviço para selecioná-lo nesta OS.</p> }
+                  } @else {
+                    <p class="client-empty">
+                      Nenhum serviço no catálogo. Cadastre um serviço para selecioná-lo nesta OS.
+                    </p>
+                  }
                   @if (showNewCatalogService()) {
-                    <div class="catalog-service-form" [formGroup]="newCatalogServiceForm"><strong>Adicionar ao catálogo da loja</strong><label>Nome do serviço<input formControlName="name" maxlength="120" placeholder="Ex.: Troca de tela" /></label><label>Valor (R$)<input type="number" inputmode="decimal" min="0" max="50000000000" step="0.01" formControlName="price" /></label><button type="button" class="primary" [disabled]="newCatalogServiceForm.invalid || catalogSaving()" (click)="saveCatalogService()">{{ catalogSaving() ? 'Salvando...' : 'Salvar e selecionar' }}</button></div>
+                    <div class="catalog-service-form" [formGroup]="newCatalogServiceForm">
+                      <strong>Adicionar ao catálogo da loja</strong
+                      ><label
+                        >Nome do serviço<input
+                          formControlName="name"
+                          maxlength="120"
+                          placeholder="Ex.: Troca de tela" /></label
+                      ><label
+                        >Valor (R$)<input
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          max="50000000000"
+                          step="0.01"
+                          formControlName="price" /></label
+                      ><button
+                        type="button"
+                        class="primary"
+                        [disabled]="newCatalogServiceForm.invalid || catalogSaving()"
+                        (click)="saveCatalogService()"
+                      >
+                        {{ catalogSaving() ? 'Salvando...' : 'Salvar e selecionar' }}
+                      </button>
+                    </div>
                   }
                 </article>
                 <article class="opening-card parts-card">
-                  <div class="service-picker-heading"><strong>Peças</strong><div class="parts-actions"><button type="button" class="outline-service" (click)="toggleStockPartForm()"><i class="bi bi-box-seam" aria-hidden="true"></i> Adicionar peça</button><button type="button" class="outline-service" (click)="showManualPartForm.update(value => !value)"><i class="bi bi-plus-lg" aria-hidden="true"></i> Peça avulsa</button></div></div>
+                  <div class="service-picker-heading">
+                    <strong>Peças</strong>
+                    <div class="parts-actions">
+                      <button type="button" class="outline-service" (click)="toggleStockPartForm()">
+                        <i class="bi bi-box-seam" aria-hidden="true"></i> Adicionar peça</button
+                      ><button
+                        type="button"
+                        class="outline-service"
+                        (click)="showManualPartForm.update((value) => !value)"
+                      >
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Peça avulsa
+                      </button>
+                    </div>
+                  </div>
                   @if (showStockPartForm()) {
-                    <div class="opening-item-form"><label>Peça do estoque<select [value]="stockPartForm.controls.partId.value" (change)="selectStockPart($event)"><option value="">Selecione uma peça</option>@for (part of stockParts(); track part.id) {<option [value]="part.id">{{ part.name }} · {{ availableUnits(part) }} disponíveis</option>}</select></label><div class="opening-form-grid"><label>Quantidade<input type="number" min="1" max="1000" [value]="stockPartForm.controls.quantity.value" (input)="setStockQuantity($event)" /></label><label>Valor unitário (R$)<input type="number" min="0" step="0.01" [value]="stockPartForm.controls.price.value" (input)="stockPartForm.controls.price.setValue(searchInput($event))" /></label></div><label>Fornecedor da peça <small>(opcional)</small><input maxlength="150" [value]="stockPartForm.controls.supplier.value" (input)="stockPartForm.controls.supplier.setValue(searchInput($event))" placeholder="Nome do fornecedor" /></label><button type="button" class="primary" [disabled]="!stockPartForm.controls.partId.value" (click)="addStockPart()">Adicionar peça</button></div>
+                    <div class="opening-item-form">
+                      <label
+                        >Peça do estoque<select
+                          [value]="stockPartForm.controls.partId.value"
+                          (change)="selectStockPart($event)"
+                        >
+                          <option value="">Selecione uma peça</option>
+                          @for (part of stockParts(); track part.id) {
+                            <option [value]="part.id">
+                              {{ part.name }} · {{ availableUnits(part) }} disponíveis
+                            </option>
+                          }
+                        </select></label
+                      >
+                      <div class="opening-form-grid">
+                        <label
+                          >Quantidade<input
+                            type="number"
+                            min="1"
+                            max="1000"
+                            [value]="stockPartForm.controls.quantity.value"
+                            (input)="setStockQuantity($event)" /></label
+                        ><label
+                          >Valor unitário (R$)<input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            [value]="stockPartForm.controls.price.value"
+                            (input)="stockPartForm.controls.price.setValue(searchInput($event))"
+                        /></label>
+                      </div>
+                      <label
+                        >Fornecedor da peça <small>(opcional)</small
+                        ><input
+                          maxlength="150"
+                          [value]="stockPartForm.controls.supplier.value"
+                          (input)="stockPartForm.controls.supplier.setValue(searchInput($event))"
+                          placeholder="Nome do fornecedor" /></label
+                      ><button
+                        type="button"
+                        class="primary"
+                        [disabled]="!stockPartForm.controls.partId.value"
+                        (click)="addStockPart()"
+                      >
+                        Adicionar peça
+                      </button>
+                    </div>
                   }
                   @if (showManualPartForm()) {
-                    <div class="opening-item-form"><label>Descrição da peça<input maxlength="150" [value]="manualPartName()" (input)="manualPartName.set(searchInput($event))" placeholder="Ex.: Película, conector de carga" /></label><div class="opening-form-grid"><label>Quantidade<input type="number" min="1" max="1000" [value]="manualPartQuantity()" (input)="manualPartQuantity.set(numberInput($event))" /></label><label>Valor unitário (R$)<input type="number" min="0" step="0.01" [value]="manualPartPrice()" (input)="manualPartPrice.set(searchInput($event))" /></label></div><label>Fornecedor da peça <small>(opcional)</small><input maxlength="150" [value]="manualPartSupplier()" (input)="manualPartSupplier.set(searchInput($event))" placeholder="Nome do fornecedor" /></label><button type="button" class="primary" [disabled]="manualPartName().trim().length < 2" (click)="addManualPart()">Adicionar peça avulsa</button></div>
+                    <div class="opening-item-form">
+                      <label
+                        >Descrição da peça<input
+                          maxlength="150"
+                          [value]="manualPartName()"
+                          (input)="manualPartName.set(searchInput($event))"
+                          placeholder="Ex.: Película, conector de carga"
+                      /></label>
+                      <div class="opening-form-grid">
+                        <label
+                          >Quantidade<input
+                            type="number"
+                            min="1"
+                            max="1000"
+                            [value]="manualPartQuantity()"
+                            (input)="manualPartQuantity.set(numberInput($event))" /></label
+                        ><label
+                          >Valor unitário (R$)<input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            [value]="manualPartPrice()"
+                            (input)="manualPartPrice.set(searchInput($event))"
+                        /></label>
+                      </div>
+                      <label
+                        >Fornecedor da peça <small>(opcional)</small
+                        ><input
+                          maxlength="150"
+                          [value]="manualPartSupplier()"
+                          (input)="manualPartSupplier.set(searchInput($event))"
+                          placeholder="Nome do fornecedor" /></label
+                      ><button
+                        type="button"
+                        class="primary"
+                        [disabled]="manualPartName().trim().length < 2"
+                        (click)="addManualPart()"
+                      >
+                        Adicionar peça avulsa
+                      </button>
+                    </div>
                   }
                   @if (openingItems().length) {
                     <div class="opening-selected-items" aria-label="Itens selecionados">
-                      @for (item of openingItems(); track $index) {<div class="opening-selected-item"><span><strong>{{ item.description }}</strong><small>{{ item.item_type === 'service' ? 'Serviço' : item.item_type === 'part' ? 'Peça do estoque · ' + (item.supplier || 'fornecedor não informado') : 'Peça avulsa · ' + (item.supplier || 'fornecedor não informado') }}</small></span><strong>{{ openingMoney(item.unit_price_cents * item.quantity) }}</strong><button type="button" [attr.aria-label]="'Remover ' + item.description" (click)="removeOpeningItem($index)"><i class="bi bi-trash" aria-hidden="true"></i></button></div>}
-                    </div>
-                    <div class="opening-total"><span>Total estimado</span><strong>{{ openingMoney(openingTotalCents()) }}</strong></div>
-                  }
-                </article>
-                <label class="opening-payment-toggle"><span><i class="bi bi-wallet2" aria-hidden="true"></i><strong>Pagamento ao abrir</strong> <small>(opcional)</small></span><input type="checkbox" [checked]="openingPaymentEnabled()" [disabled]="!canRegisterOpeningPayment()" (change)="toggleOpeningPayment($event)" /></label>
-                @if (openingPaymentEnabled()) {<article class="opening-card opening-payment-form"><label>Sinal recebido (R$)<input type="number" min="0.01" step="0.01" [value]="openingPaymentAmount()" (input)="openingPaymentAmount.set(searchInput($event))" /></label><label>Forma de pagamento<select [value]="openingPaymentMethod()" (change)="openingPaymentMethod.set(searchInput($event))"><option value="">Selecione</option><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="debit">Cartão de débito</option><option value="credit">Cartão de crédito</option><option value="transfer">Transferência</option><option value="other">Outra</option></select></label><small>O sinal não pode exceder o total estimado da OS.</small></article>}
-                <article class="opening-card opening-responsibles"><h4><i class="bi bi-people" aria-hidden="true"></i> Responsáveis</h4><label>Recebido por<select [value]="receivedBy()" (change)="receivedBy.set(searchInput($event))">@for (member of intakeMembers(); track member.user_id) {<option [value]="member.user_id">{{ member.display_name }} · {{ roleLabel(member.role) }}</option>}</select></label><label>Executor do reparo <small>(opcional)</small><select [value]="assignedTo()" (change)="assignedTo.set(searchInput($event) || null)"><option value="">Sem responsável</option>@for (person of assignableMembers(); track person.user_id) {<option [value]="person.user_id">{{ person.display_name }}</option>}</select></label></article>
-                @if (serviceStepError()) { <p class="client-step-error" role="alert">{{ serviceStepError() }}</p> }
-              </section>
-            } @else if (orderSecurityStep()) {
-              <section class="device-security-step" aria-labelledby="device-security-title">
-                <div class="step-intro"><h3 id="device-security-title">Segurança do dispositivo</h3><p>Informe a senha para que o técnico possa testar todas as funções. Caso não tenha, deixe em branco.</p></div>
-                <article class="security-card">
-                  <div class="security-type-row"><strong><i class="bi bi-lock" aria-hidden="true"></i> Tipo de bloqueio</strong><div class="security-type-tabs" role="group" aria-label="Tipo de bloqueio">
-                    <button type="button" [class.active]="form.controls.unlockType.value === 'password'" [attr.aria-pressed]="form.controls.unlockType.value === 'password'" (click)="setUnlockType('password')">Senha</button>
-                    <button type="button" [class.active]="form.controls.unlockType.value === 'pattern'" [attr.aria-pressed]="form.controls.unlockType.value === 'pattern'" (click)="setUnlockType('pattern')">Desenho</button>
-                  </div></div>
-                  @if (form.controls.unlockType.value === 'password') {
-                    <label for="unlock-secret">Senha numérica ou alfanumérica <small>(opcional)</small></label>
-                    <div class="unlock-input-row"><input id="unlock-secret" [type]="showUnlockSecret() ? 'text' : 'password'" formControlName="unlockSecret" maxlength="128" autocomplete="off" placeholder="Digite a senha do aparelho"/><button type="button" class="icon-button" (click)="toggleUnlockSecret()" [attr.aria-label]="showUnlockSecret() ? 'Ocultar senha' : 'Mostrar senha'"><i class="bi" [class.bi-eye]="!showUnlockSecret()" [class.bi-eye-slash]="showUnlockSecret()" aria-hidden="true"></i></button></div>
-                  } @else {
-                    <p class="pattern-instruction">Desenhe um padrão conectando pelo menos 4 pontos.</p>
-                    <div class="pattern-grid" role="group" aria-label="Desenhe o padrão de desbloqueio" (pointerdown)="beginPattern($event)" (pointermove)="movePattern($event)" (pointerup)="endPattern()" (pointercancel)="endPattern()">
-                      @for (cell of patternCells; track cell) { <button type="button" [attr.data-pattern-index]="cell" [class.selected]="patternPoints().includes(cell)" [attr.aria-label]="'Ponto ' + cell" [attr.aria-pressed]="patternPoints().includes(cell)" (click)="addPatternPoint(cell)"><span></span></button> }
-                    </div>
-                    <div class="pattern-actions"><small>{{ patternPoints().length ? patternPoints().length + ' pontos selecionados' : 'Senha não será armazenada se ficar em branco' }}</small><button type="button" (click)="clearPattern()">Limpar desenho</button></div>
-                  }
-                  <p class="security-privacy"><i class="bi bi-shield-lock" aria-hidden="true"></i> A credencial é criptografada e só pode ser consultada por pessoas autorizadas. Ela será apagada quando a OS for entregue, cancelada ou excluída.</p>
-                </article>
-              </section>
-            } @else {
-            <section class="client-step" aria-labelledby="client-step-title">
-              @if (clientStepMode() === 'select') {
-                <div class="step-intro">
-                  <h3 id="client-step-title">Quem é o cliente?</h3>
-                  <p>Busque na base ou cadastre um novo.</p>
-                </div>
-                <div class="client-picker">
-                  <div class="client-picker-tools">
-                    <label class="client-search" for="client-search">
-                      <i class="bi bi-search" aria-hidden="true"></i>
-                      <input id="client-search" type="search" [value]="clientSearch()" (input)="clientSearch.set(searchInput($event))" placeholder="Busque por nome, telefone ou documento" autocomplete="off" />
-                    </label>
-                    <button type="button" class="add-client-button" (click)="clientStepError.set(''); clientStepMode.set('new-client')" aria-label="Cadastrar novo cliente" title="Cadastrar novo cliente"><i class="bi bi-person-plus" aria-hidden="true"></i></button>
-                  </div>
-                  @if (loading()) {
-                    <p class="client-empty">Carregando clientes...</p>
-                  } @else if (clients().length === 0) {
-                    <p class="client-empty">Cadastre um cliente para abrir uma ordem de serviço.</p>
-                  } @else if (filteredClients().length) {
-                    <div class="client-results" aria-label="Clientes encontrados">
-                      @for (item of filteredClients(); track item.id) {
-                        <div class="client-result-row">
-                          <button type="button" class="client-select-button" [class.selected]="form.controls.clientId.value === item.id" [attr.aria-pressed]="form.controls.clientId.value === item.id" (click)="selectClient(item)">
-                            <span class="client-avatar" aria-hidden="true">{{ clientInitials(item.name) }}</span>
-                            <span class="client-card-copy"><strong>{{ item.name }}</strong>
-                              @if (item.phone) { <span><i class="bi bi-phone" aria-hidden="true"></i> {{ item.phone }}</span> }
-                              @else { <span class="no-phone">Sem telefone</span><span><i class="bi bi-phone" aria-hidden="true"></i> Não informado</span> }
-                            </span>
-                            @if (form.controls.clientId.value === item.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
+                      @for (item of openingItems(); track $index) {
+                        <div class="opening-selected-item">
+                          <span
+                            ><strong>{{ item.description }}</strong
+                            ><small>{{
+                              item.item_type === 'service'
+                                ? 'Serviço'
+                                : item.item_type === 'part'
+                                  ? 'Peça do estoque · ' +
+                                    (item.supplier || 'fornecedor não informado')
+                                  : 'Peça avulsa · ' + (item.supplier || 'fornecedor não informado')
+                            }}</small></span
+                          ><strong>{{ openingMoney(item.unit_price_cents * item.quantity) }}</strong
+                          ><button
+                            type="button"
+                            [attr.aria-label]="'Remover ' + item.description"
+                            (click)="removeOpeningItem($index)"
+                          >
+                            <i class="bi bi-trash" aria-hidden="true"></i>
                           </button>
-                          @if (canEditClient(item)) {
-                            <button type="button" class="client-edit-button" [attr.aria-label]="'Editar cliente ' + item.name" (click)="editClientForOrder(item)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                          }
                         </div>
                       }
                     </div>
-                  } @else {
-                    <p class="client-empty">Nenhum cliente encontrado. Tente outro nome ou documento.</p>
+                    <div class="opening-total">
+                      <span>Total estimado</span
+                      ><strong>{{ openingMoney(openingTotalCents()) }}</strong>
+                    </div>
                   }
+                </article>
+                <label class="opening-payment-toggle"
+                  ><span
+                    ><i class="bi bi-wallet2" aria-hidden="true"></i
+                    ><strong>Pagamento ao abrir</strong> <small>(opcional)</small></span
+                  ><input
+                    type="checkbox"
+                    [checked]="openingPaymentEnabled()"
+                    [disabled]="!canRegisterOpeningPayment()"
+                    (change)="toggleOpeningPayment($event)"
+                /></label>
+                @if (openingPaymentEnabled()) {
+                  <article class="opening-card opening-payment-form">
+                    <label
+                      >Sinal recebido (R$)<input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        [value]="openingPaymentAmount()"
+                        (input)="openingPaymentAmount.set(searchInput($event))" /></label
+                    ><label
+                      >Forma de pagamento<select
+                        [value]="openingPaymentMethod()"
+                        (change)="openingPaymentMethod.set(searchInput($event))"
+                      >
+                        <option value="">Selecione</option>
+                        <option value="pix">Pix</option>
+                        <option value="cash">Dinheiro</option>
+                        <option value="debit">Cartão de débito</option>
+                        <option value="credit">Cartão de crédito</option>
+                        <option value="transfer">Transferência</option>
+                        <option value="other">Outra</option>
+                      </select></label
+                    ><small>O sinal não pode exceder o total estimado da OS.</small>
+                  </article>
+                }
+                <article class="opening-card opening-responsibles">
+                  <h4><i class="bi bi-people" aria-hidden="true"></i> Responsáveis</h4>
+                  <label
+                    >Recebido por<select
+                      [value]="receivedBy()"
+                      (change)="receivedBy.set(searchInput($event))"
+                    >
+                      @for (member of intakeMembers(); track member.user_id) {
+                        <option [value]="member.user_id">
+                          {{ member.display_name }} · {{ roleLabel(member.role) }}
+                        </option>
+                      }
+                    </select></label
+                  ><label
+                    >Executor do reparo <small>(opcional)</small
+                    ><select
+                      [value]="assignedTo()"
+                      (change)="assignedTo.set(searchInput($event) || null)"
+                    >
+                      <option value="">Sem responsável</option>
+                      @for (person of assignableMembers(); track person.user_id) {
+                        <option [value]="person.user_id">{{ person.display_name }}</option>
+                      }
+                    </select></label
+                  >
+                </article>
+                @if (serviceStepError()) {
+                  <p class="client-step-error" role="alert">{{ serviceStepError() }}</p>
+                }
+              </section>
+            } @else if (orderSecurityStep()) {
+              <section class="device-security-step" aria-labelledby="device-security-title">
+                <div class="step-intro">
+                  <h3 id="device-security-title">Segurança do dispositivo</h3>
+                  <p>
+                    Informe a senha para que o técnico possa testar todas as funções. Caso não
+                    tenha, deixe em branco.
+                  </p>
                 </div>
-              } @else if (clientStepMode() === 'new-client' || clientStepMode() === 'edit-client') {
-                <section class="new-client-step" aria-labelledby="new-client-title" [formGroup]="newClientForm">
-                  <button type="button" class="step-back-link" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                  <h3 id="new-client-title">{{ clientStepMode() === 'edit-client' ? 'Editar Cliente' : 'Novo Cliente' }}</h3>
-                  <p class="section-kicker">DADOS DO CLIENTE</p>
-                  <div class="form-hint"><i class="bi bi-person-check" aria-hidden="true"></i><span>Essas informações ficam salvas na aba Clientes. <strong>Só o nome é obrigatório — o resto dá para completar depois.</strong></span></div>
-                  <label for="new-client-name">Nome completo <em>*</em></label>
-                  <input id="new-client-name" type="text" formControlName="name" placeholder="Ex.: João da Silva" autocomplete="name" />
-                  <label for="new-client-document">Documento do cliente <small>(opcional)</small></label>
-                  <div class="split-fields">
-                    <select aria-label="Tipo de documento" formControlName="personType" (change)="newClientForm.controls.document.setValue('')">
-                      <option value="fisica">CPF</option><option value="juridica">CNPJ</option>
-                    </select>
-                    <input id="new-client-document" type="text" inputmode="numeric" formControlName="document" [placeholder]="newClientForm.controls.personType.value === 'fisica' ? '000.000.000-00' : '00.000.000/0000-00'" (input)="formatNewClientDocument($event)" />
+                <article class="security-card">
+                  <div class="security-type-row">
+                    <strong><i class="bi bi-lock" aria-hidden="true"></i> Tipo de bloqueio</strong>
+                    <div class="security-type-tabs" role="group" aria-label="Tipo de bloqueio">
+                      <button
+                        type="button"
+                        [class.active]="form.controls.unlockType.value === 'password'"
+                        [attr.aria-pressed]="form.controls.unlockType.value === 'password'"
+                        (click)="setUnlockType('password')"
+                      >
+                        Senha
+                      </button>
+                      <button
+                        type="button"
+                        [class.active]="form.controls.unlockType.value === 'pattern'"
+                        [attr.aria-pressed]="form.controls.unlockType.value === 'pattern'"
+                        (click)="setUnlockType('pattern')"
+                      >
+                        Desenho
+                      </button>
+                    </div>
                   </div>
-                  <label for="new-client-phone">WhatsApp / telefone <small>(opcional)</small></label>
-                  <input id="new-client-phone" type="tel" formControlName="phone" placeholder="(11) 99999-9999" autocomplete="tel" />
-                  <label for="new-client-email">E-mail <small>(opcional)</small></label>
-                  <input id="new-client-email" type="email" formControlName="email" placeholder="cliente@exemplo.com" autocomplete="email" />
-                </section>
-              } @else {
-                <section class="device-step" aria-labelledby="device-step-title">
-                  <button type="button" class="step-back-link" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar cliente</button>
-                  <div class="selected-client-banner"><span class="client-avatar" aria-hidden="true">{{ clientInitials(selectedClientName()) }}</span><span><small>Cliente</small><strong>{{ selectedClientName() }}</strong></span></div>
-                  <h3 id="device-step-title">Qual aparelho será atendido?</h3>
-                  <p class="device-step-description">Selecione um aparelho cadastrado ou adicione um novo para este cliente.</p>
-                  @if (deviceLoading()) { <p class="client-empty">Carregando aparelhos...</p> }
-                  @else if (clientDevices().length) {
-                    <div class="device-options" role="group" aria-label="Aparelhos cadastrados">
-                      @for (device of clientDevices(); track device.id) {
-                        <button type="button" class="device-option" [class.selected]="selectedDeviceId() === device.id" [attr.aria-pressed]="selectedDeviceId() === device.id" (click)="selectedDeviceId.set(device.id); newDeviceModel.set('')">
-                          <span class="device-icon"><i class="bi bi-phone" aria-hidden="true"></i></span><strong>{{ device.model }}</strong>
-                          @if (selectedDeviceId() === device.id) { <i class="bi bi-check-circle-fill client-check" aria-label="Selecionado"></i> }
+                  @if (form.controls.unlockType.value === 'password') {
+                    <label for="unlock-secret"
+                      >Senha numérica ou alfanumérica <small>(opcional)</small></label
+                    >
+                    <div class="unlock-input-row">
+                      <input
+                        id="unlock-secret"
+                        [type]="showUnlockSecret() ? 'text' : 'password'"
+                        formControlName="unlockSecret"
+                        maxlength="128"
+                        autocomplete="off"
+                        placeholder="Digite a senha do aparelho"
+                      /><button
+                        type="button"
+                        class="icon-button"
+                        (click)="toggleUnlockSecret()"
+                        [attr.aria-label]="showUnlockSecret() ? 'Ocultar senha' : 'Mostrar senha'"
+                      >
+                        <i
+                          class="bi"
+                          [class.bi-eye]="!showUnlockSecret()"
+                          [class.bi-eye-slash]="showUnlockSecret()"
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    </div>
+                  } @else {
+                    <p class="pattern-instruction">
+                      Desenhe um padrão conectando pelo menos 4 pontos.
+                    </p>
+                    <div
+                      class="pattern-grid"
+                      role="group"
+                      aria-label="Desenhe o padrão de desbloqueio"
+                      (pointerdown)="beginPattern($event)"
+                      (pointermove)="movePattern($event)"
+                      (pointerup)="endPattern()"
+                      (pointercancel)="endPattern()"
+                    >
+                      @for (cell of patternCells; track cell) {
+                        <button
+                          type="button"
+                          [attr.data-pattern-index]="cell"
+                          [class.selected]="patternPoints().includes(cell)"
+                          [attr.aria-label]="'Ponto ' + cell"
+                          [attr.aria-pressed]="patternPoints().includes(cell)"
+                          (click)="addPatternPoint(cell)"
+                        >
+                          <span></span>
                         </button>
                       }
                     </div>
-                  }
-                  @if (showNewDevice()) {
-                    <div class="new-device-form">
-                      <label for="new-device-model">Marca e modelo</label>
-                      <input id="new-device-model" type="text" maxlength="120" [value]="newDeviceModel()" (input)="newDeviceModel.set(searchInput($event)); selectedDeviceId.set(null)" placeholder="Ex.: Samsung Galaxy A54" />
+                    <div class="pattern-actions">
+                      <small>{{
+                        patternPoints().length
+                          ? patternPoints().length + ' pontos selecionados'
+                          : 'Senha não será armazenada se ficar em branco'
+                      }}</small><button type="button" (click)="clearPattern()">
+                        Limpar desenho
+                      </button>
                     </div>
-                  } @else {
-                    <button type="button" class="add-device-card" (click)="showNewDevice.set(true); selectedDeviceId.set(null); newDeviceModel.set('')"><span><i class="bi bi-plus-lg" aria-hidden="true"></i></span><strong>Adicionar novo aparelho</strong></button>
                   }
-                </section>
-              }
-              @if (clientStepError()) { <p class="client-step-error" role="alert">{{ clientStepError() }}</p> }
-            </section>
+                  <p class="security-privacy">
+                    <i class="bi bi-shield-lock" aria-hidden="true"></i> A credencial é
+                    criptografada e só pode ser consultada por pessoas autorizadas. Ela será apagada
+                    quando a OS for entregue, cancelada ou excluída.
+                  </p>
+                </article>
+              </section>
+            } @else {
+              <section class="client-step" aria-labelledby="client-step-title">
+                @if (clientStepMode() === 'select') {
+                  <div class="step-intro">
+                    <h3 id="client-step-title">Quem é o cliente?</h3>
+                    <p>Busque na base ou cadastre um novo.</p>
+                  </div>
+                  <div class="client-picker">
+                    <div class="client-picker-tools">
+                      <label class="client-search" for="client-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input
+                          id="client-search"
+                          type="search"
+                          [value]="clientSearch()"
+                          (input)="clientSearch.set(searchInput($event))"
+                          placeholder="Busque por nome, telefone ou documento"
+                          autocomplete="off"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        class="add-client-button"
+                        (click)="clientStepError.set(''); clientStepMode.set('new-client')"
+                        aria-label="Cadastrar novo cliente"
+                        title="Cadastrar novo cliente"
+                      >
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    @if (loading()) {
+                      <p class="client-empty">Carregando clientes...</p>
+                    } @else if (clients().length === 0) {
+                      <p class="client-empty">
+                        Cadastre um cliente para abrir uma ordem de serviço.
+                      </p>
+                    } @else if (filteredClients().length) {
+                      <div class="client-results" aria-label="Clientes encontrados">
+                        @for (item of filteredClients(); track item.id) {
+                          <div class="client-result-row">
+                            <button
+                              type="button"
+                              class="client-select-button"
+                              [class.selected]="form.controls.clientId.value === item.id"
+                              [attr.aria-pressed]="form.controls.clientId.value === item.id"
+                              (click)="selectClient(item)"
+                            >
+                              <span class="client-avatar" aria-hidden="true">{{
+                                clientInitials(item.name)
+                              }}</span>
+                              <span class="client-card-copy"
+                                ><strong>{{ item.name }}</strong>
+                                @if (item.phone) {
+                                  <span
+                                    ><i class="bi bi-phone" aria-hidden="true"></i>
+                                    {{ item.phone }}</span
+                                  >
+                                } @else {
+                                  <span class="no-phone">Sem telefone</span
+                                  ><span
+                                    ><i class="bi bi-phone" aria-hidden="true"></i> Não
+                                    informado</span
+                                  >
+                                }
+                              </span>
+                              @if (form.controls.clientId.value === item.id) {
+                                <i
+                                  class="bi bi-check-circle-fill client-check"
+                                  aria-label="Selecionado"
+                                ></i>
+                              }
+                            </button>
+                            @if (canEditClient(item)) {
+                              <button
+                                type="button"
+                                class="client-edit-button"
+                                [attr.aria-label]="'Editar cliente ' + item.name"
+                                (click)="editClientForOrder(item)"
+                              >
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <p class="client-empty">
+                        Nenhum cliente encontrado. Tente outro nome ou documento.
+                      </p>
+                    }
+                  </div>
+                } @else if (
+                  clientStepMode() === 'new-client' || clientStepMode() === 'edit-client'
+                ) {
+                  <section
+                    class="new-client-step"
+                    aria-labelledby="new-client-title"
+                    [formGroup]="newClientForm"
+                  >
+                    <button type="button" class="step-back-link" (click)="backClientStep()">
+                      <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+                    </button>
+                    <h3 id="new-client-title">
+                      {{ clientStepMode() === 'edit-client' ? 'Editar Cliente' : 'Novo Cliente' }}
+                    </h3>
+                    <p class="section-kicker">DADOS DO CLIENTE</p>
+                    <div class="form-hint">
+                      <i class="bi bi-person-check" aria-hidden="true"></i
+                      ><span
+                        >Essas informações ficam salvas na aba Clientes.
+                        <strong
+                          >Só o nome é obrigatório — o resto dá para completar depois.</strong
+                        ></span
+                      >
+                    </div>
+                    <label for="new-client-name">Nome completo <em>*</em></label>
+                    <input
+                      id="new-client-name"
+                      type="text"
+                      formControlName="name"
+                      placeholder="Ex.: João da Silva"
+                      autocomplete="name"
+                    />
+                    <label for="new-client-document"
+                      >Documento do cliente <small>(opcional)</small></label
+                    >
+                    <div class="split-fields">
+                      <select
+                        aria-label="Tipo de documento"
+                        formControlName="personType"
+                        (change)="newClientForm.controls.document.setValue('')"
+                      >
+                        <option value="fisica">CPF</option>
+                        <option value="juridica">CNPJ</option>
+                      </select>
+                      <input
+                        id="new-client-document"
+                        type="text"
+                        inputmode="numeric"
+                        formControlName="document"
+                        [placeholder]="
+                          newClientForm.controls.personType.value === 'fisica'
+                            ? '000.000.000-00'
+                            : '00.000.000/0000-00'
+                        "
+                        (input)="formatNewClientDocument($event)"
+                      />
+                    </div>
+                    <label for="new-client-phone"
+                      >WhatsApp / telefone <small>(opcional)</small></label
+                    >
+                    <input
+                      id="new-client-phone"
+                      type="tel"
+                      formControlName="phone"
+                      placeholder="(11) 99999-9999"
+                      autocomplete="tel"
+                    />
+                    <label for="new-client-email">E-mail <small>(opcional)</small></label>
+                    <input
+                      id="new-client-email"
+                      type="email"
+                      formControlName="email"
+                      placeholder="cliente@exemplo.com"
+                      autocomplete="email"
+                    />
+                  </section>
+                } @else {
+                  <section class="device-step" aria-labelledby="device-step-title">
+                    <button type="button" class="step-back-link" (click)="backClientStep()">
+                      <i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar cliente
+                    </button>
+                    <div class="selected-client-banner">
+                      <span class="client-avatar" aria-hidden="true">{{
+                        clientInitials(selectedClientName())
+                      }}</span><span
+                        ><small>Cliente</small><strong>{{ selectedClientName() }}</strong></span
+                      >
+                    </div>
+                    <h3 id="device-step-title">Qual aparelho será atendido?</h3>
+                    <p class="device-step-description">
+                      Selecione um aparelho cadastrado ou adicione um novo para este cliente.
+                    </p>
+                    @if (deviceLoading()) {
+                      <p class="client-empty">Carregando aparelhos...</p>
+                    } @else if (clientDevices().length) {
+                      <div class="device-options" role="group" aria-label="Aparelhos cadastrados">
+                        @for (device of clientDevices(); track device.id) {
+                          <button
+                            type="button"
+                            class="device-option"
+                            [class.selected]="selectedDeviceId() === device.id"
+                            [attr.aria-pressed]="selectedDeviceId() === device.id"
+                            (click)="selectedDeviceId.set(device.id); newDeviceModel.set('')"
+                          >
+                            <span class="device-icon"
+                              ><i class="bi bi-phone" aria-hidden="true"></i></span
+                            ><strong>{{ device.model }}</strong>
+                            @if (selectedDeviceId() === device.id) {
+                              <i
+                                class="bi bi-check-circle-fill client-check"
+                                aria-label="Selecionado"
+                              ></i>
+                            }
+                          </button>
+                        }
+                      </div>
+                    }
+                    @if (showNewDevice()) {
+                      <div class="new-device-form">
+                        <label for="new-device-model">Marca e modelo</label>
+                        <input
+                          id="new-device-model"
+                          type="text"
+                          maxlength="120"
+                          [value]="newDeviceModel()"
+                          (input)="
+                            newDeviceModel.set(searchInput($event)); selectedDeviceId.set(null)
+                          "
+                          placeholder="Ex.: Samsung Galaxy A54"
+                        />
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        class="add-device-card"
+                        (click)="
+                          showNewDevice.set(true);
+                          selectedDeviceId.set(null);
+                          newDeviceModel.set('')
+                        "
+                      >
+                        <span><i class="bi bi-plus-lg" aria-hidden="true"></i></span
+                        ><strong>Adicionar novo aparelho</strong>
+                      </button>
+                    }
+                  </section>
+                }
+                @if (clientStepError()) {
+                  <p class="client-step-error" role="alert">{{ clientStepError() }}</p>
+                }
+              </section>
             }
           } @else {
             <section class="order-details-step" aria-labelledby="order-details-title">
-              <div class="step-intro"><h3 id="order-details-title">Diagnóstico &amp; Estado Físico</h3><p>Relate o problema, checklist físico e fotos do aparelho.</p></div>
+              <div class="step-intro">
+                <h3 id="order-details-title">Diagnóstico &amp; Estado Físico</h3>
+                <p>Relate o problema, checklist físico e fotos do aparelho.</p>
+              </div>
               <div class="selected-client-banner">
-                <span class="client-avatar" aria-hidden="true">{{ clientInitials(selectedClientName()) }}</span>
-                <span><small>Cliente selecionado</small><strong>{{ selectedClientName() }}</strong></span>
-                <button type="button" (click)="orderDetailsStep.set(false); orderSecurityStep.set(false); clientStepMode.set('devices')">Trocar</button>
+                <span class="client-avatar" aria-hidden="true">{{
+                  clientInitials(selectedClientName())
+                }}</span>
+                <span
+                  ><small>Cliente selecionado</small
+                  ><strong>{{ selectedClientName() }}</strong></span
+                >
+                <button
+                  type="button"
+                  (click)="
+                    orderDetailsStep.set(false);
+                    orderSecurityStep.set(false);
+                    clientStepMode.set('devices')
+                  "
+                >
+                  Trocar
+                </button>
               </div>
-              <article class="diagnostic-card"><label for="problem">Defeito relatado <em>*</em></label><small class="required-tag">Obrigatório</small><textarea id="problem" rows="4" formControlName="problemDescription" placeholder="Ex.: Cliente relata que o aparelho não carrega e esquenta muito..."></textarea></article>
+              <article class="diagnostic-card">
+                <label for="problem">Defeito relatado <em>*</em></label
+                ><small class="required-tag">Obrigatório</small
+                ><textarea
+                  id="problem"
+                  rows="4"
+                  formControlName="problemDescription"
+                  placeholder="Ex.: Cliente relata que o aparelho não carrega e esquenta muito..."
+                ></textarea>
+              </article>
               <div class="intake-data" formGroupName="intake">
-                <article class="diagnostic-card"><label for="final-report">Laudo final <small>(opcional)</small></label><p>Preencha após análise técnica. Pode ser editado depois na OS.</p><textarea id="final-report" rows="4" formControlName="finalReport" maxlength="10000" placeholder="Ex.: Placa com curto no CI de carga, necessita troca do componente..."></textarea><small>{{ form.controls.intake.controls.finalReport.value.length }}/10000 · Será salvo junto com a OS.</small></article>
-                <article class="diagnostic-card intake-card"><h4><i class="bi bi-clipboard-check" aria-hidden="true"></i> Checklist de Entrada</h4><label for="received-accessories">Acessórios deixados <small>(opcional)</small></label><input id="received-accessories" formControlName="accessories" maxlength="300" placeholder="Capa, carregador, chip, cartão de memória..." /><div class="intake-fields" formGroupName="checks">@for (item of intakeItems; track item.key) {<label [for]="'intake-' + item.key">{{ item.label }}<select [id]="'intake-' + item.key" [formControlName]="item.key"><option value="">Não testado</option><option value="ok">Funcionando</option><option value="fault">Com falha</option></select></label>}</div></article>
+                <article class="diagnostic-card">
+                  <label for="final-report">Laudo final <small>(opcional)</small></label>
+                  <p>Preencha após análise técnica. Pode ser editado depois na OS.</p>
+                  <textarea
+                    id="final-report"
+                    rows="4"
+                    formControlName="finalReport"
+                    maxlength="10000"
+                    placeholder="Ex.: Placa com curto no CI de carga, necessita troca do componente..."
+                  ></textarea
+                  ><small
+                    >{{ form.controls.intake.controls.finalReport.value.length }}/10000 · Será salvo
+                    junto com a OS.</small
+                  >
+                </article>
+                <article class="diagnostic-card intake-card">
+                  <h4>
+                    <i class="bi bi-clipboard-check" aria-hidden="true"></i> Checklist de Entrada
+                  </h4>
+                  <label for="received-accessories"
+                    >Acessórios deixados <small>(opcional)</small></label
+                  ><input
+                    id="received-accessories"
+                    formControlName="accessories"
+                    maxlength="300"
+                    placeholder="Capa, carregador, chip, cartão de memória..."
+                  />
+                  <div class="intake-fields" formGroupName="checks">
+                    @for (item of intakeItems; track item.key) {
+                      <label [for]="'intake-' + item.key"
+                        >{{ item.label
+                        }}<select [id]="'intake-' + item.key" [formControlName]="item.key">
+                          <option value="">Não testado</option>
+                          <option value="ok">Funcionando</option>
+                          <option value="fault">Com falha</option>
+                        </select></label
+                      >
+                    }
+                  </div>
+                </article>
               </div>
 
-              <article class="diagnostic-card photo-card"><h4><i class="bi bi-camera" aria-hidden="true"></i> Fotos do aparelho</h4><p>As fotos ajudam a registrar o estado de entrada do aparelho.</p><div class="photo-fields">
-                @for (field of photoFields; track field.label) {
-                  <fieldset [disabled]="saving()">
-                    <legend>{{ field.label === 'Foto antes' ? 'Antes do reparo' : 'Depois do reparo' }}</legend>
-                    <input #gallery hidden type="file" accept="image/*" (change)="selectPhoto(gallery, field.file)" />
-                    <input #camera hidden type="file" accept="image/*" capture="environment" (change)="selectPhoto(camera, field.file)" />
-                    <div class="photo-actions">
-                      <button type="button" (click)="gallery.click()">Escolher imagem</button>
-                      <button type="button" (click)="camera.click()">Tirar foto</button>
-                    </div>
-                    @if (field.file(); as photo) {
-                      <p class="photo-name" role="status">{{ photo.name }}</p>
-                      <button type="button" (click)="field.file.set(null)">Remover foto</button>
-                    }
-                  </fieldset>
-                }
-              </div></article>
+              <article class="diagnostic-card photo-card">
+                <h4><i class="bi bi-camera" aria-hidden="true"></i> Fotos do aparelho</h4>
+                <p>As fotos ajudam a registrar o estado de entrada do aparelho.</p>
+                <div class="photo-fields">
+                  @for (field of photoFields; track field.label) {
+                    <fieldset [disabled]="saving()">
+                      <legend>
+                        {{ field.label === 'Foto antes' ? 'Antes do reparo' : 'Depois do reparo' }}
+                      </legend>
+                      <input
+                        #gallery
+                        hidden
+                        type="file"
+                        accept="image/*"
+                        (change)="selectPhoto(gallery, field.file)"
+                      />
+                      <input
+                        #camera
+                        hidden
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        (change)="selectPhoto(camera, field.file)"
+                      />
+                      <div class="photo-actions">
+                        <button type="button" (click)="gallery.click()">Escolher imagem</button>
+                        <button type="button" (click)="camera.click()">Tirar foto</button>
+                      </div>
+                      @if (field.file(); as photo) {
+                        <p class="photo-name" role="status">{{ photo.name }}</p>
+                        <button type="button" (click)="field.file.set(null)">Remover foto</button>
+                      }
+                    </fieldset>
+                  }
+                </div>
+              </article>
 
-              <div class="form-hint warning-hint"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><strong>Importante:</strong> relate com detalhes os problemas para auxiliar o técnico no diagnóstico. As fotos ajudam a registrar o estado de entrada.</span></div>
-              <label for="notes">Observações internas <span class="muted">(opcional)</span></label><textarea id="notes" rows="3" formControlName="internalNotes" placeholder="Informações visíveis apenas para a equipe"></textarea>
+              <div class="form-hint warning-hint">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i
+                ><span
+                  ><strong>Importante:</strong> relate com detalhes os problemas para auxiliar o
+                  técnico no diagnóstico. As fotos ajudam a registrar o estado de entrada.</span
+                >
+              </div>
+              <label for="notes">Observações internas <span class="muted">(opcional)</span></label
+              ><textarea
+                id="notes"
+                rows="3"
+                formControlName="internalNotes"
+                placeholder="Informações visíveis apenas para a equipe"
+              ></textarea>
             </section>
           }
 
           <footer class="order-dialog-footer">
             @if (!orderDetailsStep()) {
               @if (orderSecurityStep()) {
-                <button class="secondary back-button" type="button" (click)="orderSecurityStep.set(false)"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="!canContinueSecurity()" (click)="continueToOpeningServices()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button
+                  class="secondary back-button"
+                  type="button"
+                  (click)="orderSecurityStep.set(false)"
+                >
+                  <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+                </button>
+                <button
+                  class="primary continue-button"
+                  type="button"
+                  [disabled]="!canContinueSecurity()"
+                  (click)="continueToOpeningServices()"
+                >
+                  Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
               } @else if (orderServicesStep()) {
-                <button class="secondary back-button" type="button" (click)="orderServicesStep.set(false); orderSecurityStep.set(true)"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="!canContinueServices()" (click)="orderDetailsStep.set(true)">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button
+                  class="secondary back-button"
+                  type="button"
+                  (click)="orderServicesStep.set(false); orderSecurityStep.set(true)"
+                >
+                  <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+                </button>
+                <button
+                  class="primary continue-button"
+                  type="button"
+                  [disabled]="!canContinueServices()"
+                  (click)="orderDetailsStep.set(true)"
+                >
+                  Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
               } @else if (clientStepMode() === 'select') {
-                <button class="primary continue-button" type="button" [disabled]="!form.controls.clientId.value || deviceLoading()" (click)="continueClientStep()">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button
+                  class="primary continue-button"
+                  type="button"
+                  [disabled]="!form.controls.clientId.value || deviceLoading()"
+                  (click)="continueClientStep()"
+                >
+                  Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
               } @else if (clientStepMode() === 'new-client' || clientStepMode() === 'edit-client') {
-                <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="newClientForm.invalid || clientSaving()" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : clientStepMode() === 'edit-client' ? 'Salvar alterações' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button
+                  class="secondary back-button"
+                  type="button"
+                  [disabled]="clientSaving()"
+                  (click)="backClientStep()"
+                >
+                  <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+                </button>
+                <button
+                  class="primary continue-button"
+                  type="button"
+                  [disabled]="newClientForm.invalid || clientSaving()"
+                  (click)="continueClientStep()"
+                >
+                  {{
+                    clientSaving()
+                      ? 'Salvando...'
+                      : clientStepMode() === 'edit-client'
+                        ? 'Salvar alterações'
+                        : 'Continuar'
+                  }}
+                  <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
               } @else {
-                <button class="secondary back-button" type="button" [disabled]="clientSaving()" (click)="backClientStep()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar</button>
-                <button class="primary continue-button" type="button" [disabled]="deviceLoading() || clientSaving() || (!selectedDeviceId() && (!showNewDevice() || newDeviceModel().trim().length < 2))" (click)="continueClientStep()">{{ clientSaving() ? 'Salvando...' : 'Continuar' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <button
+                  class="secondary back-button"
+                  type="button"
+                  [disabled]="clientSaving()"
+                  (click)="backClientStep()"
+                >
+                  <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
+                </button>
+                <button
+                  class="primary continue-button"
+                  type="button"
+                  [disabled]="
+                    deviceLoading() ||
+                    clientSaving() ||
+                    (!selectedDeviceId() &&
+                      (!showNewDevice() || newDeviceModel().trim().length < 2))
+                  "
+                  (click)="continueClientStep()"
+                >
+                  {{ clientSaving() ? 'Salvando...' : 'Continuar' }}
+                  <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
               }
             } @else {
-              <button class="secondary back-button" type="button" [disabled]="saving()" (click)="orderDetailsStep.set(false); orderServicesStep.set(true)">
+              <button
+                class="secondary back-button"
+                type="button"
+                [disabled]="saving()"
+                (click)="orderDetailsStep.set(false); orderServicesStep.set(true)"
+              >
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar
               </button>
-              <button class="primary" type="submit" [disabled]="form.invalid || saving() || loading()">
+              <button
+                class="primary"
+                type="submit"
+                [disabled]="form.invalid || saving() || loading()"
+              >
                 {{ saving() ? 'Criando...' : 'Criar ordem de serviço' }}
               </button>
             }
@@ -347,48 +1002,108 @@ import { OrderQuotes } from '../../core/services/order-quotes';
         <app-alert-stack />
       </dialog>
 
-    <dialog appDialogAlerts #auditDialog class="audit-dialog" aria-labelledby="audit-title">
+      <dialog appDialogAlerts #auditDialog class="audit-dialog" aria-labelledby="audit-title">
         <div class="audit-content">
           <header class="audit-heading">
             <div class="audit-title">
               <i class="bi bi-shield-check" aria-hidden="true"></i>
               <h2 id="audit-title">Auditoria de Ordens de Serviço</h2>
             </div>
-            <button type="button" class="icon-button" aria-label="Fechar auditoria" (click)="auditDialog.close()">
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Fechar auditoria"
+              (click)="auditDialog.close()"
+            >
               <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
-            <p>Gere um documento com as OS do escopo escolhido, separadas pelos critérios que você definir. Exporte em PDF ou CSV.</p>
+            <p>
+              Gere um documento com as OS do escopo escolhido, separadas pelos critérios que você
+              definir. Exporte em PDF ou CSV.
+            </p>
           </header>
 
           <section class="audit-section" aria-labelledby="audit-period-title">
-            <h3 id="audit-period-title"><i class="bi bi-calendar3" aria-hidden="true"></i> 1. Período</h3>
+            <h3 id="audit-period-title">
+              <i class="bi bi-calendar3" aria-hidden="true"></i> 1. Período
+            </h3>
             <div class="period-presets" role="group" aria-label="Períodos rápidos">
               @for (preset of auditPeriodOptions; track preset.id) {
-                <button type="button" [disabled]="auditLoading()" [class.active]="auditPreset() === preset.id" (click)="selectAuditPeriod(preset.id)">
-                  @if (auditPreset() === preset.id) { <i class="bi bi-check-lg" aria-hidden="true"></i> }
+                <button
+                  type="button"
+                  [disabled]="auditLoading()"
+                  [class.active]="auditPreset() === preset.id"
+                  (click)="selectAuditPeriod(preset.id)"
+                >
+                  @if (auditPreset() === preset.id) {
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                  }
                   {{ preset.label }}
                 </button>
               }
             </div>
             <div class="audit-date-range">
-              <label><span>De</span><input type="date" [disabled]="auditLoading()" [value]="auditStart()" (change)="setAuditDate('start', $event)" /></label>
-              <label><span>Até</span><input type="date" [disabled]="auditLoading()" [value]="auditEnd()" (change)="setAuditDate('end', $event)" /></label>
+              <label
+                ><span>De</span
+                ><input
+                  type="date"
+                  [disabled]="auditLoading()"
+                  [value]="auditStart()"
+                  (change)="setAuditDate('start', $event)"
+              /></label>
+              <label
+                ><span>Até</span
+                ><input
+                  type="date"
+                  [disabled]="auditLoading()"
+                  [value]="auditEnd()"
+                  (change)="setAuditDate('end', $event)"
+              /></label>
             </div>
-            <p class="audit-help">O período considera a data de entrada da OS, no horário de Brasília.</p>
+            <p class="audit-help">
+              O período considera a data de entrada da OS, no horário de Brasília.
+            </p>
           </section>
 
           <section class="audit-section audit-scope" aria-labelledby="audit-scope-title">
             <h3 id="audit-scope-title">2. Quais OS entram</h3>
-            <p>O período define quando as OS entraram. Escolha se a auditoria será completa ou seguirá a seleção da tela.</p>
+            <p>
+              O período define quando as OS entraram. Escolha se a auditoria será completa ou
+              seguirá a seleção da tela.
+            </p>
             <label class="audit-choice" [class.chosen]="auditScope() === 'all'">
-              <input type="radio" name="audit-scope" value="all" [disabled]="auditLoading()" [checked]="auditScope() === 'all'" (change)="auditScope.set('all'); invalidateAudit()" />
+              <input
+                type="radio"
+                name="audit-scope"
+                value="all"
+                [disabled]="auditLoading()"
+                [checked]="auditScope() === 'all'"
+                (change)="auditScope.set('all'); invalidateAudit()"
+              />
               <i class="bi bi-shield-check" aria-hidden="true"></i>
-              <span><strong>Todas as OS do período</strong><small class="recommended">RECOMENDADO</small><small>Ignora a aba, a busca e os filtros da listagem. Ideal para uma auditoria completa.</small></span>
+              <span
+                ><strong>Todas as OS do período</strong
+                ><small class="recommended">RECOMENDADO</small
+                ><small
+                  >Ignora a aba, a busca e os filtros da listagem. Ideal para uma auditoria
+                  completa.</small
+                ></span
+              >
             </label>
             <label class="audit-choice" [class.chosen]="auditScope() === 'current'">
-              <input type="radio" name="audit-scope" value="current" [disabled]="auditLoading()" [checked]="auditScope() === 'current'" (change)="auditScope.set('current'); invalidateAudit()" />
+              <input
+                type="radio"
+                name="audit-scope"
+                value="current"
+                [disabled]="auditLoading()"
+                [checked]="auditScope() === 'current'"
+                (change)="auditScope.set('current'); invalidateAudit()"
+              />
               <i class="bi bi-funnel" aria-hidden="true"></i>
-              <span><strong>Seguir seleção da tela</strong><small>Usa a fila, a busca e os filtros ativos na lista de OS.</small></span>
+              <span
+                ><strong>Seguir seleção da tela</strong
+                ><small>Usa a fila, a busca e os filtros ativos na lista de OS.</small></span
+              >
             </label>
           </section>
 
@@ -396,42 +1111,108 @@ import { OrderQuotes } from '../../core/services/order-quotes';
             <h3 id="audit-groups-title">3. Separar por</h3>
             <p class="audit-help">Escolha como organizar as ordens no documento.</p>
             <div class="audit-group-options">
-              <label><input type="checkbox" [disabled]="auditLoading()" [checked]="auditByStatus()" (change)="auditByStatus.set(checked($event)); invalidateAudit()" /> Status da OS</label>
-              <label><input type="checkbox" [disabled]="auditLoading()" [checked]="auditByAssignee()" (change)="auditByAssignee.set(checked($event)); invalidateAudit()" /> Técnico responsável</label>
+              <label
+                ><input
+                  type="checkbox"
+                  [disabled]="auditLoading()"
+                  [checked]="auditByStatus()"
+                  (change)="auditByStatus.set(checked($event)); invalidateAudit()"
+                />
+                Status da OS</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [disabled]="auditLoading()"
+                  [checked]="auditByAssignee()"
+                  (change)="auditByAssignee.set(checked($event)); invalidateAudit()"
+                />
+                Técnico responsável</label
+              >
             </div>
           </section>
 
-          @if (auditError()) { <p class="audit-error" role="alert">{{ auditError() }}</p> }
+          @if (auditError()) {
+            <p class="audit-error" role="alert">{{ auditError() }}</p>
+          }
           @if (auditPrepared() && auditFilteredOrders().length) {
-            <p class="audit-result" role="status">{{ auditFilteredOrders().length }} OS incluídas na auditoria.</p>
+            <p class="audit-result" role="status">
+              {{ auditFilteredOrders().length }} OS incluídas na auditoria.
+            </p>
             <div class="audit-exports">
-              <button type="button" class="primary" (click)="printAudit()"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Salvar PDF / imprimir</button>
-              <button type="button" class="audit-secondary" (click)="exportAuditCsv()"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar CSV</button>
+              <button type="button" class="primary" (click)="printAudit()">
+                <i class="bi bi-filetype-pdf" aria-hidden="true"></i> Salvar PDF / imprimir
+              </button>
+              <button type="button" class="audit-secondary" (click)="exportAuditCsv()">
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar CSV
+              </button>
             </div>
           } @else if (auditPrepared()) {
-            <p class="audit-empty" role="status">Nenhuma OS encontrada nesse período e escopo. Ajuste os filtros e gere novamente.</p>
+            <p class="audit-empty" role="status">
+              Nenhuma OS encontrada nesse período e escopo. Ajuste os filtros e gere novamente.
+            </p>
           } @else {
-            <button type="button" class="primary audit-generate" [disabled]="auditLoading() || !auditStart() || !auditEnd() || auditStart() > auditEnd()" (click)="prepareAudit()">
+            <button
+              type="button"
+              class="primary audit-generate"
+              [disabled]="
+                auditLoading() || !auditStart() || !auditEnd() || auditStart() > auditEnd()
+              "
+              (click)="prepareAudit()"
+            >
               {{ auditLoading() ? 'Preparando auditoria...' : 'Gerar auditoria' }}
             </button>
           }
         </div>
       </dialog>
 
-      <article class="audit-print-document" [class.audit-print-active]="auditPrinting()" aria-label="Documento de auditoria de ordens de serviço">
+      <article
+        class="audit-print-document"
+        [class.audit-print-active]="auditPrinting()"
+        aria-label="Documento de auditoria de ordens de serviço"
+      >
         <header class="audit-print-header">
           <h1>Auditoria de Ordens de Serviço</h1>
-          <p>{{ auth.activeMembership()?.companyName }} · {{ formatAuditDate(auditStart()) }} a {{ formatAuditDate(auditEnd()) }}</p>
+          <p>
+            {{ auth.activeMembership()?.companyName }} · {{ formatAuditDate(auditStart()) }} a
+            {{ formatAuditDate(auditEnd()) }}
+          </p>
           <p>{{ auditFilteredOrders().length }} ordens · Gerado em {{ auditGeneratedAt() }}</p>
         </header>
         @for (group of auditGroups(); track group.label) {
           <section class="audit-print-group">
-            @if (auditByStatus() || auditByAssignee()) { <h2>{{ group.label }} <small>({{ group.orders.length }} OS)</small></h2> }
+            @if (auditByStatus() || auditByAssignee()) {
+              <h2>
+                {{ group.label }} <small>({{ group.orders.length }} OS)</small>
+              </h2>
+            }
             <table>
-              <thead><tr><th>OS</th><th>Entrada</th><th>Cliente</th><th>Aparelho</th><th>Status</th><th>Responsável</th><th>Prazo</th><th>Problema informado</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>OS</th>
+                  <th>Entrada</th>
+                  <th>Cliente</th>
+                  <th>Aparelho</th>
+                  <th>Status</th>
+                  <th>Responsável</th>
+                  <th>Prazo</th>
+                  <th>Problema informado</th>
+                </tr>
+              </thead>
               <tbody>
                 @for (order of group.orders; track order.id) {
-                  <tr><td>{{ formatNumber(order.number) }}</td><td>{{ formatAuditDate(order.created_at) }}</td><td>{{ order.clients?.name ?? 'Não informado' }}</td><td>{{ order.device_model || 'Não informado' }}</td><td>{{ statusLabel(order.status) }}</td><td>{{ auditAssignee(order) }}</td><td>{{ order.completion_due_on ? formatAuditDate(order.completion_due_on) : '—' }}</td><td>{{ order.problem_description }}</td></tr>
+                  <tr>
+                    <td>{{ formatNumber(order.number) }}</td>
+                    <td>{{ formatAuditDate(order.created_at) }}</td>
+                    <td>{{ order.clients?.name ?? 'Não informado' }}</td>
+                    <td>{{ order.device_model || 'Não informado' }}</td>
+                    <td>{{ statusLabel(order.status) }}</td>
+                    <td>{{ auditAssignee(order) }}</td>
+                    <td>
+                      {{ order.completion_due_on ? formatAuditDate(order.completion_due_on) : '—' }}
+                    </td>
+                    <td>{{ order.problem_description }}</td>
+                  </tr>
                 }
               </tbody>
             </table>
@@ -595,7 +1376,14 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                       [routerLink]="['./', order.id]"
                       [state]="navigationState()"
                     >
-                      <strong>OS {{ formatNumber(order.number) }}</strong>
+                      <span class="board-order-head">
+                        <strong>OS {{ formatNumber(order.number) }}</strong>
+                        <span
+                          class="order-total"
+                          [attr.data-defined]="orderTotalCents(order) !== null"
+                          >{{ orderTotalLabel(order) }}</span
+                        >
+                      </span>
                       <span>{{ order.clients?.name ?? 'Cliente não informado' }}</span>
                       @if (order.device_model; as model) {
                         <span>{{ model }}</span>
@@ -639,7 +1427,10 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                   [attr.data-status]="order.status"
                 >
                   <div class="order-card-meta">
-                    <a class="order-number" [routerLink]="['./', order.id]" [state]="navigationState()"
+                    <a
+                      class="order-number"
+                      [routerLink]="['./', order.id]"
+                      [state]="navigationState()"
                       >#{{ formatNumber(order.number) }}</a
                     >
                     <time [attr.datetime]="order.created_at">
@@ -647,16 +1438,31 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                       {{ formatDate(order.created_at) }}
                     </time>
                     @if (photoCount(order)) {
-                      <span class="order-photo-count" [attr.aria-label]="photoCount(order) + ' fotos'">
+                      <span
+                        class="order-photo-count"
+                        [attr.aria-label]="photoCount(order) + ' fotos'"
+                      >
                         <i class="bi bi-image" aria-hidden="true"></i> {{ photoCount(order) }}
                       </span>
                     }
+                    <span
+                      class="order-total"
+                      [attr.data-defined]="orderTotalCents(order) !== null"
+                    >
+                      {{ orderTotalLabel(order) }}
+                    </span>
                   </div>
-                  <a class="order-customer" [routerLink]="['./', order.id]" [state]="navigationState()">
+                  <a
+                    class="order-customer"
+                    [routerLink]="['./', order.id]"
+                    [state]="navigationState()"
+                  >
                     {{ order.clients?.name ?? 'Cliente não informado' }}
                   </a>
                   @if (order.device_model; as model) {
-                    <p class="order-device"><i class="bi bi-phone" aria-hidden="true"></i> {{ model }}</p>
+                    <p class="order-device">
+                      <i class="bi bi-phone" aria-hidden="true"></i> {{ model }}
+                    </p>
                   }
                   <p class="order-problem">{{ order.problem_description }}</p>
                   <div class="order-card-footer">
@@ -666,18 +1472,29 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                       [title]="assigneeLabel(order)"
                       >{{ assigneeInitial(order) }}</span
                     >
-                    <ng-container [ngTemplateOutlet]="statusAction" [ngTemplateOutletContext]="{ order }" />
+                    <ng-container
+                      [ngTemplateOutlet]="statusAction"
+                      [ngTemplateOutletContext]="{ order }"
+                    />
                   </div>
                 </article>
               }
             </div>
             @if (pageCount() > 1) {
               <nav class="pagination-controls" aria-label="Paginação das ordens">
-                <button type="button" [disabled]="effectivePage() === 1" (click)="goToPage(effectivePage() - 1)">
+                <button
+                  type="button"
+                  [disabled]="effectivePage() === 1"
+                  (click)="goToPage(effectivePage() - 1)"
+                >
                   Anterior
                 </button>
                 <span>Página {{ effectivePage() }} de {{ pageCount() }}</span>
-                <button type="button" [disabled]="effectivePage() === pageCount()" (click)="goToPage(effectivePage() + 1)">
+                <button
+                  type="button"
+                  [disabled]="effectivePage() === pageCount()"
+                  (click)="goToPage(effectivePage() + 1)"
+                >
                   Próxima
                 </button>
               </nav>
@@ -731,8 +1548,19 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                 class="status-menu-option"
                 [class.status-menu-current]="status === order.status"
                 [attr.aria-checked]="status === order.status"
-                [disabled]="status === order.status || statusSavingId() === order.id || !allowedOrderTransitions(order).includes(status) || (status === 'pago' && !paidStatusEligible())"
-                [attr.title]="status === 'pago' && !paidStatusEligible() ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.' : !allowedOrderTransitions(order).includes(status) ? 'Seu perfil não pode alterar para este status.' : null"
+                [disabled]="
+                  status === order.status ||
+                  statusSavingId() === order.id ||
+                  !allowedOrderTransitions(order).includes(status) ||
+                  (status === 'pago' && !paidStatusEligible())
+                "
+                [attr.title]="
+                  status === 'pago' && !paidStatusEligible()
+                    ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.'
+                    : !allowedOrderTransitions(order).includes(status)
+                      ? 'Seu perfil não pode alterar para este status.'
+                      : null
+                "
                 (click)="selectOrderStatus(order, status)"
               >
                 <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
@@ -743,7 +1571,12 @@ import { OrderQuotes } from '../../core/services/order-quotes';
               </button>
             }
             @if (canCancelOrderStatus(order) && !cancelingOrderId()) {
-              <button type="button" class="status-menu-action" role="menuitem" (click)="beginOrderCancellation(order)">
+              <button
+                type="button"
+                class="status-menu-action"
+                role="menuitem"
+                (click)="beginOrderCancellation(order)"
+              >
                 <i class="bi bi-x-circle" aria-hidden="true"></i>
                 <span>Cancelar OS</span>
               </button>
@@ -912,7 +1745,9 @@ export class ServiceOrdersPage {
   readonly quickSaving = signal(false);
   readonly quickFeedback = signal<{ tone: 'error' | 'success'; text: string } | null>(null);
   readonly statusMenuOrderId = signal<string | null>(null);
-  readonly statusMenuPosition = signal<{ top: number; left: number; maxHeight: number } | null>(null);
+  readonly statusMenuPosition = signal<{ top: number; left: number; maxHeight: number } | null>(
+    null,
+  );
   readonly statusSavingId = signal<string | null>(null);
   readonly paidStatusEligible = signal(false);
   readonly statusError = signal('');
@@ -1045,7 +1880,11 @@ export class ServiceOrdersPage {
 
   canCancelOrderStatus(order: ServiceOrder): boolean {
     const role = this.auth.activeMembership()?.role;
-    return (role === 'owner' || role === 'admin') && order.status !== 'entregue' && order.status !== 'cancelada';
+    return (
+      (role === 'owner' || role === 'admin') &&
+      order.status !== 'entregue' &&
+      order.status !== 'cancelada'
+    );
   }
 
   statusIcon(status: ServiceOrderStatus): string {
@@ -1088,7 +1927,9 @@ export class ServiceOrdersPage {
         ]);
         if (this.statusMenuOrderId() !== order.id) return;
         this.paidStatusEligible.set(
-          balance.total !== null && balance.received === balance.total && !quotes.some((quote) => quote.state === 'pending'),
+          balance.total !== null &&
+            balance.received === balance.total &&
+            !quotes.some((quote) => quote.state === 'pending'),
         );
       } catch {
         if (this.statusMenuOrderId() === order.id)
@@ -1136,7 +1977,9 @@ export class ServiceOrdersPage {
       this.closeStatusMenu();
     } catch (error) {
       if (company === this.auth.activeCompanyId())
-        this.statusError.set(error instanceof Error ? error.message : 'Não foi possível atualizar o status.');
+        this.statusError.set(
+          error instanceof Error ? error.message : 'Não foi possível atualizar o status.',
+        );
     } finally {
       this.statusSavingId.set(null);
     }
@@ -1268,21 +2111,41 @@ export class ServiceOrdersPage {
   readonly openingPaymentAmount = signal('');
   readonly openingPaymentMethod = signal('');
   readonly availableUnits = availableUnits;
-  readonly assignableMembers = computed(() => this.assignees().filter((person) => person.assignable));
+  readonly assignableMembers = computed(() =>
+    this.assignees().filter((person) => person.assignable),
+  );
   readonly filteredServiceCatalog = computed(() => {
     const term = this.serviceSearch().trim().toLocaleLowerCase('pt-BR');
-    return this.serviceCatalog().filter((item) => !term || item.name.toLocaleLowerCase('pt-BR').includes(term));
+    return this.serviceCatalog().filter(
+      (item) => !term || item.name.toLocaleLowerCase('pt-BR').includes(term),
+    );
   });
-  readonly openingTotalCents = computed(() => this.openingItems().reduce((total, item) => total + item.unit_price_cents * item.quantity, 0));
-  readonly canRegisterOpeningPayment = computed(() => ['owner', 'admin', 'employee'].includes(this.auth.activeMembership()?.role ?? ''));
+  readonly openingTotalCents = computed(() =>
+    this.openingItems().reduce((total, item) => total + item.unit_price_cents * item.quantity, 0),
+  );
+  readonly canRegisterOpeningPayment = computed(() =>
+    ['owner', 'admin', 'employee'].includes(this.auth.activeMembership()?.role ?? ''),
+  );
   readonly newCatalogServiceForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)] }),
-    price: new FormControl('0.00', { nonNullable: true, validators: [Validators.required, Validators.min(0), Validators.max(50000000000)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)],
+    }),
+    price: new FormControl('0.00', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(50000000000)],
+    }),
   });
   readonly stockPartForm = new FormGroup({
     partId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    quantity: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.max(1000)] }),
-    price: new FormControl('0.00', { nonNullable: true, validators: [Validators.required, Validators.min(0), Validators.max(100000000)] }),
+    quantity: new FormControl(1, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(1000)],
+    }),
+    price: new FormControl('0.00', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(100000000)],
+    }),
     supplier: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
   });
   readonly assigneeFilter = signal('');
@@ -1360,7 +2223,8 @@ export class ServiceOrdersPage {
     );
     return {
       active: activeOrders.length,
-      ready: activeOrders.filter((order) => order.status === 'pronta' || order.status === 'pago').length,
+      ready: activeOrders.filter((order) => order.status === 'pronta' || order.status === 'pago')
+        .length,
       overdue: activeOrders.filter((order) => this.overdue(order)).length,
       unassigned: activeOrders.filter((order) => !order.assigned_to).length,
     };
@@ -1421,7 +2285,9 @@ export class ServiceOrdersPage {
       ? matches.reverse()
       : matches;
   });
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.visibleOrders().length / this.pageSize())));
+  readonly pageCount = computed(() =>
+    Math.max(1, Math.ceil(this.visibleOrders().length / this.pageSize())),
+  );
   readonly effectivePage = computed(() => Math.min(this.currentPage(), this.pageCount()));
   readonly pageOrders = computed(() => {
     const start = (this.effectivePage() - 1) * this.pageSize();
@@ -1434,7 +2300,11 @@ export class ServiceOrdersPage {
     return `Mostrando ${start}–${Math.min(start + this.pageSize() - 1, total)} de ${total}`;
   });
   readonly activeFilterCount = computed(
-    () => Number(!!this.statusFilter()) + Number(!!this.assigneeFilter()) + Number(this.overdueOnly()) + Number(!['all', 'active', 'trash'].includes(this.queueFilter())),
+    () =>
+      Number(!!this.statusFilter()) +
+      Number(!!this.assigneeFilter()) +
+      Number(this.overdueOnly()) +
+      Number(!['all', 'active', 'trash'].includes(this.queueFilter())),
   );
   readonly boardColumns = computed(() => {
     const filter = this.statusFilter();
@@ -1502,11 +2372,17 @@ export class ServiceOrdersPage {
     }),
     personType: new FormControl<PersonType>('fisica', { nonNullable: true }),
     document: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(18)] }),
-    email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(254)] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.email, Validators.maxLength(254)],
+    }),
   });
   readonly form = new FormGroup({
     unlockType: new FormControl<'password' | 'pattern'>('password', { nonNullable: true }),
-    unlockSecret: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(128)] }),
+    unlockSecret: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(128)],
+    }),
     intake: new FormGroup({
       deviceId: new FormControl('', { nonNullable: true }),
       deviceModel: new FormControl('', {
@@ -1562,7 +2438,8 @@ export class ServiceOrdersPage {
       this.statusFilter.set(status ?? '');
       if (this.pageSizeOptions.includes(queue['pageSize'] as (typeof this.pageSizeOptions)[number]))
         this.pageSize.set(queue['pageSize'] as (typeof this.pageSizeOptions)[number]);
-      if (typeof queue['page'] === 'number' && queue['page'] > 0) this.currentPage.set(queue['page']);
+      if (typeof queue['page'] === 'number' && queue['page'] > 0)
+        this.currentPage.set(queue['page']);
     }
     let previousCompany = this.auth.activeCompanyId();
     effect(() => {
@@ -1610,9 +2487,17 @@ export class ServiceOrdersPage {
       this.intakeMembers.set(members);
       this.stockParts.set(parts);
       const currentUser = this.auth.user()?.id;
-      this.receivedBy.set(members.some((item) => item.user_id === currentUser) ? currentUser! : (members[0]?.user_id ?? ''));
+      this.receivedBy.set(
+        members.some((item) => item.user_id === currentUser)
+          ? currentUser!
+          : (members[0]?.user_id ?? ''),
+      );
     } catch (error) {
-      this.serviceStepError.set(error instanceof Error ? error.message : 'Não foi possível carregar os serviços e a equipe.');
+      this.serviceStepError.set(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar os serviços e a equipe.',
+      );
     } finally {
       this.catalogLoading.set(false);
     }
@@ -1628,31 +2513,51 @@ export class ServiceOrdersPage {
     const wasSelected = this.selectedServiceIds().includes(service.id);
     if (wasSelected) {
       this.selectedServiceIds.update((items) => items.filter((id) => id !== service.id));
-      this.openingItems.update((items) => items.filter((item) => item.catalog_service_id !== service.id));
+      this.openingItems.update((items) =>
+        items.filter((item) => item.catalog_service_id !== service.id),
+      );
       return;
     }
     this.selectedServiceIds.update((items) => [...items, service.id]);
-    this.openingItems.update((items) => [...items, {
-      item_type: 'service', catalog_service_id: service.id, part_id: null, description: service.name,
-      quantity: 1, unit_price_cents: service.price_cents, supplier: null,
-    }]);
+    this.openingItems.update((items) => [
+      ...items,
+      {
+        item_type: 'service',
+        catalog_service_id: service.id,
+        part_id: null,
+        description: service.name,
+        quantity: 1,
+        unit_price_cents: service.price_cents,
+        supplier: null,
+      },
+    ]);
   }
 
   async saveCatalogService(): Promise<void> {
     const company = this.auth.activeCompanyId();
     const { name, price } = this.newCatalogServiceForm.getRawValue();
     const priceCents = Math.round(Number(price) * 100);
-    if (!company || this.newCatalogServiceForm.invalid || !Number.isSafeInteger(priceCents) || this.catalogSaving()) return;
+    if (
+      !company ||
+      this.newCatalogServiceForm.invalid ||
+      !Number.isSafeInteger(priceCents) ||
+      this.catalogSaving()
+    )
+      return;
     this.catalogSaving.set(true);
     this.serviceStepError.set('');
     try {
       const service = await this.ordersService.saveCatalogService(company, name.trim(), priceCents);
-      this.serviceCatalog.update((items) => [...items, service].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      this.serviceCatalog.update((items) =>
+        [...items, service].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      );
       this.toggleCatalogService(service);
       this.newCatalogServiceForm.reset({ name: '', price: '0.00' });
       this.showNewCatalogService.set(false);
     } catch (error) {
-      this.serviceStepError.set(error instanceof Error ? error.message : 'Não foi possível cadastrar o serviço.');
+      this.serviceStepError.set(
+        error instanceof Error ? error.message : 'Não foi possível cadastrar o serviço.',
+      );
     } finally {
       this.catalogSaving.set(false);
     }
@@ -1660,10 +2565,13 @@ export class ServiceOrdersPage {
 
   toggleStockPartForm(): void {
     this.showStockPartForm.update((visible) => !visible);
-    if (this.showStockPartForm()) this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
+    if (this.showStockPartForm())
+      this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
   }
 
-  toggleManualPartForm(): void { this.showManualPartForm.update((visible) => !visible); }
+  toggleManualPartForm(): void {
+    this.showManualPartForm.update((visible) => !visible);
+  }
 
   selectStockPart(event: Event): void {
     const partId = (event.target as HTMLSelectElement).value;
@@ -1681,14 +2589,28 @@ export class ServiceOrdersPage {
     const row = this.stockPartForm.getRawValue();
     const part = this.stockParts().find((item) => item.id === row.partId);
     const price = Math.round(Number(row.price) * 100);
-    if (!part || this.stockPartForm.invalid || !Number.isSafeInteger(price) || price < 0 || this.availableUnits(part) < row.quantity) {
+    if (
+      !part ||
+      this.stockPartForm.invalid ||
+      !Number.isSafeInteger(price) ||
+      price < 0 ||
+      this.availableUnits(part) < row.quantity
+    ) {
       this.serviceStepError.set('Confira a peça, a quantidade e o valor informado.');
       return;
     }
-    this.openingItems.update((items) => [...items, {
-      item_type: 'part', catalog_service_id: null, part_id: part.id, description: part.name,
-      quantity: row.quantity, unit_price_cents: price, supplier: row.supplier.trim() || null,
-    }]);
+    this.openingItems.update((items) => [
+      ...items,
+      {
+        item_type: 'part',
+        catalog_service_id: null,
+        part_id: part.id,
+        description: part.name,
+        quantity: row.quantity,
+        unit_price_cents: price,
+        supplier: row.supplier.trim() || null,
+      },
+    ]);
     this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
     this.showStockPartForm.set(false);
     this.serviceStepError.set('');
@@ -1698,42 +2620,81 @@ export class ServiceOrdersPage {
     const description = this.manualPartName().trim();
     const quantity = this.manualPartQuantity();
     const price = Math.round(Number(this.manualPartPrice() || 0) * 100);
-    if (description.length < 2 || description.length > 150 || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000 || !Number.isSafeInteger(price) || price < 0) {
+    if (
+      description.length < 2 ||
+      description.length > 150 ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 1000 ||
+      !Number.isSafeInteger(price) ||
+      price < 0
+    ) {
       this.serviceStepError.set('Confira a descrição, a quantidade e o valor da peça avulsa.');
       return;
     }
-    this.openingItems.update((items) => [...items, {
-      item_type: 'part_manual', catalog_service_id: null, part_id: null, description, quantity,
-      unit_price_cents: price, supplier: this.manualPartSupplier().trim() || null,
-    }]);
-    this.manualPartName.set(''); this.manualPartQuantity.set(1); this.manualPartPrice.set(''); this.manualPartSupplier.set('');
-    this.showManualPartForm.set(false); this.serviceStepError.set('');
+    this.openingItems.update((items) => [
+      ...items,
+      {
+        item_type: 'part_manual',
+        catalog_service_id: null,
+        part_id: null,
+        description,
+        quantity,
+        unit_price_cents: price,
+        supplier: this.manualPartSupplier().trim() || null,
+      },
+    ]);
+    this.manualPartName.set('');
+    this.manualPartQuantity.set(1);
+    this.manualPartPrice.set('');
+    this.manualPartSupplier.set('');
+    this.showManualPartForm.set(false);
+    this.serviceStepError.set('');
   }
 
   removeOpeningItem(index: number): void {
     const removed = this.openingItems()[index];
     this.openingItems.update((items) => items.filter((_, itemIndex) => itemIndex !== index));
-    if (removed?.catalog_service_id) this.selectedServiceIds.update((items) => items.filter((id) => id !== removed.catalog_service_id));
+    if (removed?.catalog_service_id)
+      this.selectedServiceIds.update((items) =>
+        items.filter((id) => id !== removed.catalog_service_id),
+      );
   }
 
   toggleOpeningPayment(event: Event): void {
     this.openingPaymentEnabled.set((event.target as HTMLInputElement).checked);
-    if (!this.openingPaymentEnabled()) { this.openingPaymentAmount.set(''); this.openingPaymentMethod.set(''); }
+    if (!this.openingPaymentEnabled()) {
+      this.openingPaymentAmount.set('');
+      this.openingPaymentMethod.set('');
+    }
   }
 
   canContinueServices(): boolean {
     if (this.catalogLoading() || !this.receivedBy() || !this.openingItems().length) return false;
     if (!this.openingPaymentEnabled()) return true;
     const cents = Math.round(Number(this.openingPaymentAmount()) * 100);
-    return this.canRegisterOpeningPayment() && Number.isSafeInteger(cents) && cents > 0 && cents <= this.openingTotalCents() && !!this.openingPaymentMethod();
+    return (
+      this.canRegisterOpeningPayment() &&
+      Number.isSafeInteger(cents) &&
+      cents > 0 &&
+      cents <= this.openingTotalCents() &&
+      !!this.openingPaymentMethod()
+    );
   }
 
   openingMoney(cents: number): string {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+      cents / 100,
+    );
   }
 
   roleLabel(role: OrderIntakeMember['role']): string {
-    return { owner: 'Proprietário', admin: 'Administrador', manager: 'Técnico', employee: 'Atendente' }[role];
+    return {
+      owner: 'Proprietário',
+      admin: 'Administrador',
+      manager: 'Técnico',
+      employee: 'Atendente',
+    }[role];
   }
 
   numberInput(event: Event): number {
@@ -1743,13 +2704,24 @@ export class ServiceOrdersPage {
 
   private resetOpeningDetails(): void {
     this.orderServicesStep.set(false);
-    this.openingItems.set([]); this.selectedServiceIds.set([]);
-    this.showNewCatalogService.set(false); this.showStockPartForm.set(false); this.showManualPartForm.set(false);
-    this.serviceSearch.set(''); this.serviceStepError.set(''); this.assignedTo.set(null);
-    this.receivedBy.set(''); this.openingPaymentEnabled.set(false); this.openingPaymentAmount.set(''); this.openingPaymentMethod.set('');
+    this.openingItems.set([]);
+    this.selectedServiceIds.set([]);
+    this.showNewCatalogService.set(false);
+    this.showStockPartForm.set(false);
+    this.showManualPartForm.set(false);
+    this.serviceSearch.set('');
+    this.serviceStepError.set('');
+    this.assignedTo.set(null);
+    this.receivedBy.set('');
+    this.openingPaymentEnabled.set(false);
+    this.openingPaymentAmount.set('');
+    this.openingPaymentMethod.set('');
     this.stockPartForm.reset({ partId: '', quantity: 1, price: '0.00', supplier: '' });
     this.newCatalogServiceForm.reset({ name: '', price: '0.00' });
-    this.manualPartName.set(''); this.manualPartQuantity.set(1); this.manualPartPrice.set(''); this.manualPartSupplier.set('');
+    this.manualPartName.set('');
+    this.manualPartQuantity.set(1);
+    this.manualPartPrice.set('');
+    this.manualPartSupplier.set('');
   }
 
   setUnlockType(type: 'password' | 'pattern'): void {
@@ -1759,19 +2731,29 @@ export class ServiceOrdersPage {
     this.showUnlockSecret.set(false);
   }
 
-  toggleUnlockSecret(): void { this.showUnlockSecret.update((visible) => !visible); }
+  toggleUnlockSecret(): void {
+    this.showUnlockSecret.update((visible) => !visible);
+  }
 
   canContinueSecurity(): boolean {
-    return this.form.controls.unlockType.value !== 'pattern' || !this.patternPoints().length || this.patternPoints().length >= 4;
+    return (
+      this.form.controls.unlockType.value !== 'pattern' ||
+      !this.patternPoints().length ||
+      this.patternPoints().length >= 4
+    );
   }
 
   addPatternPoint(point: number): void {
-    this.patternPoints.update((points) => points.includes(point) ? points : [...points, point]);
+    this.patternPoints.update((points) => (points.includes(point) ? points : [...points, point]));
     this.updatePatternSecret();
   }
 
   beginPattern(event: PointerEvent): void {
-    const point = Number((event.target as HTMLElement).closest<HTMLElement>('[data-pattern-index]')?.dataset['patternIndex']);
+    const point = Number(
+      (event.target as HTMLElement).closest<HTMLElement>('[data-pattern-index]')?.dataset[
+        'patternIndex'
+      ],
+    );
     if (!point) return;
     this.drawingPattern = true;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -1782,15 +2764,26 @@ export class ServiceOrdersPage {
 
   movePattern(event: PointerEvent): void {
     if (!this.drawingPattern) return;
-    const point = Number(this.document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-pattern-index]')?.dataset['patternIndex']);
+    const point = Number(
+      this.document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>('[data-pattern-index]')?.dataset['patternIndex'],
+    );
     if (point) this.addPatternPoint(point);
   }
 
-  endPattern(): void { this.drawingPattern = false; }
+  endPattern(): void {
+    this.drawingPattern = false;
+  }
 
-  clearPattern(): void { this.patternPoints.set([]); this.form.controls.unlockSecret.setValue(''); }
+  clearPattern(): void {
+    this.patternPoints.set([]);
+    this.form.controls.unlockSecret.setValue('');
+  }
 
-  private updatePatternSecret(): void { this.form.controls.unlockSecret.setValue(this.patternPoints().join('-')); }
+  private updatePatternSecret(): void {
+    this.form.controls.unlockSecret.setValue(this.patternPoints().join('-'));
+  }
 
   resetOrderDialog(): void {
     this.orderSecurityStep.set(false);
@@ -1821,7 +2814,9 @@ export class ServiceOrdersPage {
   }
 
   canEditClient(client: Client): boolean {
-    return this.auth.activeMembership()?.role === 'owner' || client.created_by === this.auth.user()?.id;
+    return (
+      this.auth.activeMembership()?.role === 'owner' || client.created_by === this.auth.user()?.id
+    );
   }
 
   async continueClientStep(): Promise<void> {
@@ -1912,7 +2907,9 @@ export class ServiceOrdersPage {
     const { name, phone, email, personType, document } = this.newClientForm.getRawValue();
     if (!company || this.newClientForm.invalid || this.clientSaving()) return;
     if (!this.isValidClientDocument(document, personType)) {
-      this.clientStepError.set(personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.');
+      this.clientStepError.set(
+        personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.',
+      );
       return;
     }
     this.clientSaving.set(true);
@@ -1938,10 +2935,18 @@ export class ServiceOrdersPage {
         created_at: new Date().toISOString(),
         created_by: this.auth.user()?.id ?? '',
       };
-      this.clients.update((items) => [...items, client].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      this.clients.update((items) =>
+        [...items, client].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      );
       this.form.controls.clientId.setValue(clientId);
       this.clientSearch.set(client.name);
-      this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+      this.newClientForm.reset({
+        name: '',
+        phone: '',
+        personType: 'fisica',
+        document: '',
+        email: '',
+      });
       await this.openClientDevices(clientId);
     } catch (error) {
       this.clientStepError.set(
@@ -1958,7 +2963,9 @@ export class ServiceOrdersPage {
     const { name, phone, email, personType, document } = this.newClientForm.getRawValue();
     if (!company || !clientId || this.newClientForm.invalid || this.clientSaving()) return;
     if (!this.isValidClientDocument(document, personType)) {
-      this.clientStepError.set(personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.');
+      this.clientStepError.set(
+        personType === 'fisica' ? 'Confira o CPF informado.' : 'Confira o CNPJ informado.',
+      );
       return;
     }
     this.clientSaving.set(true);
@@ -1973,13 +2980,23 @@ export class ServiceOrdersPage {
         person_type: personType,
         document: document.trim() || null,
       };
-      this.clients.update((items) => items.map((item) => item.id === clientId ? { ...item, ...updated } : item));
+      this.clients.update((items) =>
+        items.map((item) => (item.id === clientId ? { ...item, ...updated } : item)),
+      );
       this.clientSearch.set(updated.name);
       this.editingClientId.set(null);
       this.clientStepMode.set('select');
-      this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+      this.newClientForm.reset({
+        name: '',
+        phone: '',
+        personType: 'fisica',
+        document: '',
+        email: '',
+      });
     } catch (error) {
-      this.clientStepError.set(error instanceof Error ? error.message : 'Não foi possível atualizar o cliente.');
+      this.clientStepError.set(
+        error instanceof Error ? error.message : 'Não foi possível atualizar o cliente.',
+      );
     } finally {
       this.clientSaving.set(false);
     }
@@ -1992,7 +3009,13 @@ export class ServiceOrdersPage {
       return;
     }
     this.editingClientId.set(null);
-    this.newClientForm.reset({ name: '', phone: '', personType: 'fisica', document: '', email: '' });
+    this.newClientForm.reset({
+      name: '',
+      phone: '',
+      personType: 'fisica',
+      document: '',
+      email: '',
+    });
     this.clientStepMode.set('select');
     this.clientStepError.set('');
   }
@@ -2003,8 +3026,15 @@ export class ServiceOrdersPage {
     const digits = input.value.replace(/\D/g, '').slice(0, type === 'fisica' ? 11 : 14);
     const formatted =
       type === 'fisica'
-        ? digits.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
-        : digits.replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+        ? digits
+            .replace(/(\d{3})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+        : digits
+            .replace(/(\d{2})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d)/, '$1/$2')
+            .replace(/(\d{4})(\d)/, '$1-$2');
     this.newClientForm.controls.document.setValue(formatted);
   }
 
@@ -2014,19 +3044,30 @@ export class ServiceOrdersPage {
     if (type === 'fisica') {
       if (!/^\d{11}$/.test(digits) || /^([0-9])\1{10}$/.test(digits)) return false;
       const check = (base: string, factor: number) => {
-        const rest = ([...base].reduce((sum, digit, index) => sum + Number(digit) * (factor - index), 0) * 10) % 11;
+        const rest =
+          ([...base].reduce((sum, digit, index) => sum + Number(digit) * (factor - index), 0) *
+            10) %
+          11;
         return rest === 10 ? 0 : rest;
       };
-      return check(digits.slice(0, 9), 10) === Number(digits[9]) && check(digits.slice(0, 10), 11) === Number(digits[10]);
+      return (
+        check(digits.slice(0, 9), 10) === Number(digits[9]) &&
+        check(digits.slice(0, 10), 11) === Number(digits[10])
+      );
     }
     if (!/^\d{14}$/.test(digits) || /^([0-9])\1{13}$/.test(digits)) return false;
     const digit = (base: string, weights: number[]) => {
-      const total = [...base].reduce((sum, current, index) => sum + Number(current) * weights[index], 0);
+      const total = [...base].reduce(
+        (sum, current, index) => sum + Number(current) * weights[index],
+        0,
+      );
       const rest = total % 11;
       return rest < 2 ? 0 : 11 - rest;
     };
-    return digit(digits.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[12]) &&
-      digit(digits.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[13]);
+    return (
+      digit(digits.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[12]) &&
+      digit(digits.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(digits[13])
+    );
   }
 
   openAuditDialog(): void {
@@ -2084,7 +3125,9 @@ export class ServiceOrdersPage {
         start = this.shiftDate(today, -364);
         break;
       case 'all': {
-        const dates = this.orders().map((order) => this.dateInBrasilia(order.created_at)).sort();
+        const dates = this.orders()
+          .map((order) => this.dateInBrasilia(order.created_at))
+          .sort();
         start = dates[0] ?? today;
         break;
       }
@@ -2174,7 +3217,17 @@ export class ServiceOrdersPage {
   exportAuditCsv(): void {
     if (!this.auditPrepared() || !this.auditFilteredOrders().length) return;
     const rows = [
-      ['Grupo', 'OS', 'Data de entrada', 'Cliente', 'Aparelho', 'Status', 'Responsável', 'Prazo', 'Problema informado'],
+      [
+        'Grupo',
+        'OS',
+        'Data de entrada',
+        'Cliente',
+        'Aparelho',
+        'Status',
+        'Responsável',
+        'Prazo',
+        'Problema informado',
+      ],
     ];
     for (const group of this.auditGroups()) {
       for (const order of group.orders) {
@@ -2365,6 +3418,22 @@ export class ServiceOrdersPage {
     return String(number).padStart(5, '0');
   }
 
+  orderTotalCents(order: ServiceOrder): number | null {
+    if (order.total_cents !== undefined) return order.total_cents;
+    const items = order.service_order_items;
+    if (!items?.length) return null;
+    const cents = items.reduce(
+      (sum, item) => sum + Number(item.unit_price_cents) * Number(item.quantity),
+      0,
+    );
+    return Number.isFinite(cents) ? cents : null;
+  }
+
+  orderTotalLabel(order: ServiceOrder): string {
+    const cents = this.orderTotalCents(order);
+    return cents === null ? 'A definir' : this.openingMoney(cents);
+  }
+
   readonly statusLabel = (status: ServiceOrder['status']) => serviceOrderStatusLabels[status];
 
   formatDate(value: string): string {
@@ -2376,7 +3445,13 @@ export class ServiceOrdersPage {
 
   async submit(): Promise<void> {
     const companyId = this.auth.activeCompanyId();
-    if (!companyId || this.form.invalid || this.saving() || this.loading() || !this.canContinueServices()) {
+    if (
+      !companyId ||
+      this.form.invalid ||
+      this.saving() ||
+      this.loading() ||
+      !this.canContinueServices()
+    ) {
       return;
     }
 
@@ -2404,14 +3479,18 @@ export class ServiceOrdersPage {
           accessories: intake.accessories,
           checks,
           finalReport: intake.finalReport,
-          unlockType: this.form.controls.unlockSecret.value ? this.form.controls.unlockType.value : null,
+          unlockType: this.form.controls.unlockSecret.value
+            ? this.form.controls.unlockType.value
+            : null,
           unlockSecret: this.form.controls.unlockSecret.value || null,
         },
         {
           items: this.openingItems(),
           receivedBy: this.receivedBy(),
           assignedTo: this.assignedTo(),
-          initialPaymentCents: this.openingPaymentEnabled() ? Math.round(Number(this.openingPaymentAmount()) * 100) : 0,
+          initialPaymentCents: this.openingPaymentEnabled()
+            ? Math.round(Number(this.openingPaymentAmount()) * 100)
+            : 0,
           initialPaymentMethod: this.openingPaymentEnabled() ? this.openingPaymentMethod() : null,
         },
       );
