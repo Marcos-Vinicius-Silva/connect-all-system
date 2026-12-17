@@ -64,6 +64,8 @@ Membros ativos consultam o estoque da própria loja. Proprietários e administra
 
 O saldo disponível é o saldo físico menos as reservas. A peça fica com estoque baixo quando o disponível é igual ou inferior ao mínimo. Ajustes exigem motivo e preservam as reservas. O recebimento dá entrada em todos os itens do pedido uma única vez. O cancelamento da OS libera suas reservas abertas. A entrega exige que cada reserva seja baixada ou liberada.
 
+Quando uma OS muda para **Concluído** (status interno Pronta) ou **Pago**, todas as reservas ainda abertas dessa OS são baixadas automaticamente em uma transação: o saldo físico e o reservado diminuem juntos e cada peça gera uma movimentação. Se a transação falhar, a mudança de status também falha. Reservas já baixadas não são descontadas novamente. Entregue permanece como confirmação de retirada separada e não substitui o status Concluído.
+
 ## Pagamentos e saldo a receber
 
 Proprietários, administradores e atendentes registram e consultam sinais e pagamentos da própria loja. Proprietários e administradores definem o valor combinado se ainda não houver orçamento aprovado e podem registrar estornos com motivo. O orçamento aprovado mais recente determina o total. A OS aceita sinal antes da definição do total e recebimentos após a entrega. Uma OS cancelada só permite consulta e estorno.
@@ -89,4 +91,3 @@ Proprietários e administradores podem gerar auditorias das OS da própria loja 
 ## Leitura da etiqueta na bancada
 
 A etiqueta de bancada inclui um QR code que aponta para a OS e identifica sua loja. A leitura pelo celular usa a mesma autenticação da aplicação. O destino da OS é preservado durante o login. A troca para a loja da etiqueta só ocorre quando o usuário possui vínculo com ela.
-

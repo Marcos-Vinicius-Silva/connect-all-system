@@ -349,7 +349,7 @@ test.describe('Lista de ordens responsiva', () => {
     await page.goto('/ordens');
 
     await expect(page.getByRole('heading', { name: 'Ordens de serviço', level: 2 })).toBeVisible();
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.8');
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.9');
     await expect(page.getByText('Mostrando 1–50 de 53')).toBeVisible();
     await expect(page.locator('.order-item')).toHaveCount(50);
     await expect(page.getByText('Motorola G60')).toBeVisible();
@@ -397,6 +397,7 @@ test.describe('Lista de ordens responsiva', () => {
     await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
     const menu = page.getByRole('menu', { name: 'Status da OS 00198' });
     await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeDisabled();
+    await expect(menu).toContainText('Falta receber R$ 70,00 para quitar a OS.');
     await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
 
     paymentSnapshot = { total: 7000, received: 7000, payments: [] };
@@ -409,6 +410,10 @@ test.describe('Lista de ordens responsiva', () => {
 
     await page.getByRole('button', { name: 'Filtros' }).click();
     await page.locator('.order-filter-panel select').nth(1).selectOption('pago');
+    await expect(page.locator('.order-item')).toHaveCount(1);
+    await expect(page.locator('.order-item')).toContainText('Pago');
+    await page.getByRole('group', { name: 'Filtrar ordens por status' }).getByRole('button', { name: 'Todos' }).click();
+    await page.getByRole('group', { name: 'Filtrar ordens por status' }).getByRole('button', { name: 'Pago' }).click();
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.locator('.order-item')).toContainText('Pago');
   });
@@ -455,8 +460,8 @@ test.describe('Lista de ordens responsiva', () => {
     await page.evaluate(() => localStorage.setItem('connect-all-app-version', '1.0.0'));
     await page.reload();
 
-    await expect(page).toHaveURL(/app-version=1\.0\.7/);
-    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.8');
+    await expect(page).toHaveURL(/app-version=1\.0\.9/);
+    await expect(page.getByLabel('Versão do sistema')).toHaveText('Versão 1.0.9');
   });
 
   test('exibe transições válidas e salva cancelamento somente com motivo', async ({

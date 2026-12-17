@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## Estoque e filtros rápidos por status (local 1.0.9)
+
+- Reservas de peças são baixadas automaticamente ao marcar a OS como Concluído ou Pago, com ajuste atômico do saldo e registro no histórico do estoque.
+- Adicionados filtros rápidos visíveis para os seis status operacionais.
+- O menu Pago agora informa o valor que falta, total não definido, orçamento pendente ou divergência de recebimento.
+- Migration `202612160009_consume_stock_on_completion_or_payment.sql` aplicada no Supabase Connect All System.
+- Adicionado teste Playwright para a mensagem de bloqueio de Pago, filtros rápidos e renovação pela versão 1.0.9.
+- Build, lint, testes unitários e Playwright desktop/mobile concluídos; código permanece local para validação.
+
 ## Prévia do WhatsApp e controles de status
 
 - Adicionadas metatags Open Graph com imagem PNG do ícone para prévias de links compartilhados.

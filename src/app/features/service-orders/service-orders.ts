@@ -460,6 +460,13 @@ import { OrderQuotes } from '../../core/services/order-quotes';
           }
         </div>
 
+        <div class="status-quick-filters" role="group" aria-label="Filtrar ordens por status">
+          <button type="button" [attr.aria-pressed]="!statusFilter()" (click)="setQuickStatusFilter('')">Todos</button>
+          @for (status of statusOptions; track status) {
+            <button type="button" [attr.aria-pressed]="statusFilter() === status" (click)="setQuickStatusFilter(status)">{{ statusLabel(status) }}</button>
+          }
+        </div>
+
         <div class="orders-search-row">
           <label class="orders-search">
             <i class="bi bi-search" aria-hidden="true"></i>
@@ -732,7 +739,7 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                 [class.status-menu-current]="status === order.status"
                 [attr.aria-checked]="status === order.status"
                 [disabled]="status === order.status || statusSavingId() === order.id || !allowedOrderTransitions(order).includes(status) || (status === 'pago' && !paidStatusEligible())"
-                [attr.title]="status === 'pago' && !paidStatusEligible() ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.' : !allowedOrderTransitions(order).includes(status) ? 'Seu perfil não pode alterar para este status.' : null"
+                [attr.title]="status === 'pago' && !paidStatusEligible() ? paidStatusReason() : !allowedOrderTransitions(order).includes(status) ? 'Seu perfil não pode alterar para este status.' : null"
                 (click)="selectOrderStatus(order, status)"
               >
                 <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
@@ -741,6 +748,9 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                   <i class="bi bi-check2" aria-hidden="true"></i>
                 }
               </button>
+            }
+            @if (!paidStatusEligible() && paidStatusReason()) {
+              <p class="status-menu-help" role="status">{{ paidStatusReason() }}</p>
             }
             @if (canCancelOrderStatus(order) && !cancelingOrderId()) {
               <button type="button" class="status-menu-action" role="menuitem" (click)="beginOrderCancellation(order)">
@@ -915,6 +925,7 @@ export class ServiceOrdersPage {
   readonly statusMenuPosition = signal<{ top: number; left: number; maxHeight: number } | null>(null);
   readonly statusSavingId = signal<string | null>(null);
   readonly paidStatusEligible = signal(false);
+  readonly paidStatusReason = signal('');
   readonly statusError = signal('');
   readonly cancelingOrderId = signal<string | null>(null);
   readonly cancelReason = signal('');
@@ -1074,6 +1085,7 @@ export class ServiceOrdersPage {
     if (!(trigger instanceof HTMLElement)) return;
     this.statusMenuOrderId.set(order.id);
     this.paidStatusEligible.set(false);
+    this.paidStatusReason.set('Consultando saldo e orçamento…');
     this.statusError.set('');
     this.cancelingOrderId.set(null);
     this.cancelReason.set('');
@@ -1087,12 +1099,24 @@ export class ServiceOrdersPage {
           this.orderQuotes.list(company, order.id),
         ]);
         if (this.statusMenuOrderId() !== order.id) return;
-        this.paidStatusEligible.set(
-          balance.total !== null && balance.received === balance.total && !quotes.some((quote) => quote.state === 'pending'),
-        );
+        const pendingQuote = quotes.some((quote) => quote.state === 'pending');
+        const outstanding = balance.total === null ? null : balance.total - balance.received;
+        const reason = balance.total === null
+          ? 'Defina o valor total da OS antes de marcar como Pago.'
+          : balance.received < balance.total
+            ? `Falta receber ${this.openingMoney(Math.max(0, outstanding ?? 0))} para quitar a OS.`
+            : balance.received > balance.total
+              ? 'O valor recebido ultrapassa o total da OS. Revise o financeiro.'
+              : pendingQuote
+                ? 'Há um orçamento aguardando resposta. Resolva-o antes de marcar como Pago.'
+                : '';
+        this.paidStatusEligible.set(!reason);
+        this.paidStatusReason.set(reason);
       } catch {
-        if (this.statusMenuOrderId() === order.id)
+        if (this.statusMenuOrderId() === order.id) {
+          this.paidStatusReason.set('Não foi possível consultar o financeiro. Feche e tente novamente.');
           this.statusError.set('Não foi possível verificar o saldo para liberar o status Pago.');
+        }
       }
     }
   }
@@ -2292,6 +2316,11 @@ export class ServiceOrdersPage {
 
   setStatusFilter(event: Event): void {
     this.statusFilter.set((event.target as HTMLSelectElement).value as ServiceOrderStatus | '');
+    this.currentPage.set(1);
+  }
+
+  setQuickStatusFilter(status: ServiceOrderStatus | ''): void {
+    this.statusFilter.set(status);
     this.currentPage.set(1);
   }
 

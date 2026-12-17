@@ -1,5 +1,9 @@
 # Progresso
 
+## Baixa automática de peças e filtros rápidos por status (local)
+
+Ao mudar uma OS para **Concluído** ou **Pago**, as peças reservadas são baixadas automaticamente, em transação única, com registro de movimentação e sem dupla baixa. Os filtros dos seis status ficam visíveis na lista. O menu explica o saldo ou orçamento que impede marcar Pago. Migration `202612160009_consume_stock_on_completion_or_payment.sql` aplicada no Supabase Connect All System e trigger conferido. Versão local 1.0.9. Build, lint e 13 testes unitários passaram; Playwright desktop/mobile: 49 passaram e 11 foram ignorados por exigirem autenticação E2E.
+
 ## Prévia do WhatsApp e status no detalhe (publicado)
 
 Adicionada imagem PNG do ícone em 512×512 e metadados Open Graph com o endereço `connect-all-system.vercel.app`, para o WhatsApp montar a prévia do link. O seletor de status no detalhe usa o mesmo botão colorido e o mesmo menu de seis estados da listagem. O menu e os diálogos fecham ao clicar fora. Versão 1.0.8 publicada em https://connect-all-system.vercel.app/ pelo commit `449ff14`. A página e a imagem OG responderam HTTP 200. Build, lint e 13 testes unitários passaram; Playwright confirmou os novos fluxos em desktop e mobile (7 passaram, 1 ignorado por o modal ocupar a tela inteira no mobile).
