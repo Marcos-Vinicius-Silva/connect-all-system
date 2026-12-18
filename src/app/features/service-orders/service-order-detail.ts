@@ -68,16 +68,75 @@ import { OrderTrackingPanel } from './order-tracking-panel';
   },
   styleUrl: './service-order-detail.scss',
   template: `
-    <div class="detail-screen">
-      <a routerLink="/ordens" [state]="returnState">Voltar para ordens de serviço</a>
+    <div class="detail-screen ui-page">
+      <a class="ui-back-link" routerLink="/ordens" [state]="returnState">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Voltar para ordens de serviço
+      </a>
       @if (feedback(); as message) {
         <app-alert-banner [message]="message.text" [tone]="message.tone" />
       }
       @if (loading()) {
-        <p role="status">Carregando ordem de serviço.</p>
+        <p role="status" class="muted">Carregando ordem de serviço.</p>
       } @else if (details(); as detail) {
-        <header class="card order-overview">
-          <h1>OS {{ formatNumber(detail.order.number) }}</h1>
+        <header class="card order-overview" [attr.data-status]="detail.order.status">
+          <div class="overview-top">
+            <div>
+              <p class="ui-eyebrow">ORDEM DE SERVIÇO</p>
+              <h1>OS {{ formatNumber(detail.order.number) }}</h1>
+            </div>
+            <div class="detail-status-picker" [class.status-menu-open]="statusMenuOpen()">
+              <button
+                type="button"
+                class="status-action"
+                [attr.data-status]="detail.order.status"
+                [disabled]="!canAccessStatusControl() || saving()"
+                [attr.aria-expanded]="statusMenuOpen()"
+                aria-haspopup="menu"
+                aria-label="Alterar status da OS"
+                (click)="toggleStatusMenu()"
+              >
+                <i [class]="'bi ' + statusIcon(detail.order.status)" aria-hidden="true"></i>
+                <span class="status-action-label">{{ statusLabels[detail.order.status] }}</span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+              </button>
+              @if (statusMenuOpen()) {
+                <div class="status-menu detail-status-menu" role="menu" aria-label="Status da ordem de serviço">
+                  @if (cancelMode()) {
+                    <div class="status-cancel-form">
+                      <label for="status-notes">Motivo do cancelamento</label>
+                      <textarea id="status-notes" [value]="form.controls.observations.value" rows="3" maxlength="2000" (input)="form.controls.observations.setValue(searchInput($event))"></textarea>
+                      <button type="button" class="status-cancel-confirm" [disabled]="!form.controls.observations.value.trim() || saving()" (click)="confirmCancellation()">
+                        {{ saving() ? 'Salvando…' : 'Confirmar cancelamento' }}
+                      </button>
+                    </div>
+                  } @else {
+                    @for (status of workflowStatuses; track status) {
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        class="status-menu-option"
+                        [class.status-menu-current]="status === detail.order.status"
+                        [attr.aria-checked]="status === detail.order.status"
+                        [disabled]="status === detail.order.status || saving() || !canSelectWorkflowStatus(status)"
+                        [attr.title]="status === 'pago' && !canSelectWorkflowStatus(status) ? paidStatusDisabledReason() : !canSelectWorkflowStatus(status) ? 'Seu perfil não pode alterar para este status.' : null"
+                        (click)="selectDetailStatus(status)"
+                      >
+                        <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
+                        <span>{{ statusLabels[status] }}</span>
+                        @if (status === detail.order.status) { <i class="bi bi-check2" aria-hidden="true"></i> }
+                      </button>
+                    }
+                    @if (canCancelOrder()) {
+                      <button type="button" class="status-menu-action" role="menuitem" (click)="startCancellation()">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i><span>Cancelar OS</span>
+                      </button>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </div>
           <dl class="overview-fields">
             <div>
               <dt>Aparelho</dt>
@@ -92,62 +151,6 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                     <i class="bi bi-pencil" aria-hidden="true"></i>
                   </button>
                 }
-              </dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <div class="detail-status-picker" [class.status-menu-open]="statusMenuOpen()">
-                  <button
-                    type="button"
-                    class="status-action"
-                    [attr.data-status]="detail.order.status"
-                    [disabled]="!canAccessStatusControl() || saving()"
-                    [attr.aria-expanded]="statusMenuOpen()"
-                    aria-haspopup="menu"
-                    aria-label="Alterar status da OS"
-                    (click)="toggleStatusMenu()"
-                  >
-                    <i [class]="'bi ' + statusIcon(detail.order.status)" aria-hidden="true"></i>
-                    <span class="status-action-label">{{ statusLabels[detail.order.status] }}</span>
-                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                  </button>
-                  @if (statusMenuOpen()) {
-                    <div class="status-menu detail-status-menu" role="menu" aria-label="Status da ordem de serviço">
-                      @if (cancelMode()) {
-                        <div class="status-cancel-form">
-                          <label for="status-notes">Motivo do cancelamento</label>
-                          <textarea id="status-notes" [value]="form.controls.observations.value" rows="3" maxlength="2000" (input)="form.controls.observations.setValue(searchInput($event))"></textarea>
-                          <button type="button" class="status-cancel-confirm" [disabled]="!form.controls.observations.value.trim() || saving()" (click)="confirmCancellation()">
-                            {{ saving() ? 'Salvando…' : 'Confirmar cancelamento' }}
-                          </button>
-                        </div>
-                      } @else {
-                        @for (status of workflowStatuses; track status) {
-                          <button
-                            type="button"
-                            role="menuitemradio"
-                            class="status-menu-option"
-                            [class.status-menu-current]="status === detail.order.status"
-                            [attr.aria-checked]="status === detail.order.status"
-                            [disabled]="status === detail.order.status || saving() || !canSelectWorkflowStatus(status)"
-                            [attr.title]="status === 'pago' && !canSelectWorkflowStatus(status) ? paidStatusDisabledReason() : !canSelectWorkflowStatus(status) ? 'Seu perfil não pode alterar para este status.' : null"
-                            (click)="selectDetailStatus(status)"
-                          >
-                            <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
-                            <span>{{ statusLabels[status] }}</span>
-                            @if (status === detail.order.status) { <i class="bi bi-check2" aria-hidden="true"></i> }
-                          </button>
-                        }
-                        @if (canCancelOrder()) {
-                          <button type="button" class="status-menu-action" role="menuitem" (click)="startCancellation()">
-                            <i class="bi bi-x-circle" aria-hidden="true"></i><span>Cancelar OS</span>
-                          </button>
-                        }
-                      }
-                    </div>
-                  }
-                </div>
               </dd>
             </div>
             <div>
@@ -171,7 +174,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
               </div>
             }
           </dl>
-          <p class="muted">Aberta em {{ formatDate(detail.order.created_at) }}</p>
+          <p class="muted overview-opened">Aberta em {{ formatDate(detail.order.created_at) }}</p>
           @if (canViewUnlockCredential()) {
             <section class="unlock-credential-card" aria-labelledby="unlock-credential-title">
               <h2 id="unlock-credential-title">Segurança do dispositivo</h2>
@@ -189,11 +192,10 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             </section>
           }
         </header>
-        <nav class="detail-actions section-nav" aria-label="Seções da OS">
+        <nav class="ui-segmented section-nav" aria-label="Seções da OS">
           @for (item of sections; track item) {
             <button
               type="button"
-              class="detail-action"
               [attr.aria-pressed]="section() === item"
               (click)="openSection(item)"
             >
@@ -276,7 +278,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             @if (canViewPayments() && detail.order.status !== 'cancelada') {
               <button
                 type="button"
-                class="detail-action primary-action"
+                class="detail-action money-action"
                 [disabled]="saving() || !canOpenPaidReceiptFlow()"
                 (click)="openDetailReceiptDialog('payment')"
               >

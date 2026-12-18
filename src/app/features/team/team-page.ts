@@ -8,10 +8,23 @@ import { Team, TeamInvite, TeamMember, TeamRole, InvitableCompany } from '../../
 @Component({
   imports: [AlertBanner, ReactiveFormsModule, DatePipe],
   template: `
-    <main class="team-page">
-      <h1>Equipe</h1>
+    <main class="team-page ui-page" aria-labelledby="team-title">
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-person-badge"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">ACESSOS E PERMISSÕES</p>
+            <h1 id="team-title">Equipe</h1>
+            <p class="ui-page-subtitle">Gerencie vínculos, perfis de acesso e convites da unidade.</p>
+          </div>
+        </div>
+      </header>
       @if (!canManageAnyTeam()) {
-        <p>Seu perfil não permite gerenciar a equipe desta loja.</p>
+        <section class="team-card">
+          <p class="muted">Seu perfil não permite gerenciar a equipe desta loja.</p>
+        </section>
       } @else {
         <section class="team-card">
           <h2>Convidar pessoa</h2>

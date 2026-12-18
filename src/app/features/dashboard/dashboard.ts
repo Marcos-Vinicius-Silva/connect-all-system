@@ -13,27 +13,52 @@ import {
 @Component({
   imports: [AlertBanner, RouterLink, DatePipe],
   template: `
-    <section class="dashboard" aria-labelledby="dashboard-title">
-      <header class="heading">
-        <h1 id="dashboard-title">Visão geral</h1>
-        <p class="muted">Acompanhe a fila de atendimento da empresa.</p>
-        @if (canReadReports()) {
-          <a routerLink="/relatorios">Relatórios de operação</a>
-        }
+    <section class="dashboard ui-page" aria-labelledby="dashboard-title">
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-speedometer2"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">OPERAÇÃO EM TEMPO REAL</p>
+            <h1 id="dashboard-title">Visão geral</h1>
+            <p class="ui-page-subtitle">Acompanhe a fila de atendimento da empresa.</p>
+          </div>
+        </div>
+        <div class="ui-page-actions">
+          @if (canReadReports()) {
+            <a class="ui-btn" routerLink="/relatorios">
+              <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+              Relatórios de operação
+            </a>
+          }
+          <a class="ui-btn ui-btn-primary" routerLink="/ordens">
+            <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+            Ir para ordens
+          </a>
+        </div>
       </header>
       @if (loading()) {
-        <p role="status">Carregando indicadores…</p>
+        <p role="status" class="muted">Carregando indicadores…</p>
       }
       @if (failed()) {
         <app-alert-banner message="Alguns indicadores estão indisponíveis." />
-        <button type="button" (click)="reload()">Tentar novamente</button>
+        <button type="button" class="ui-btn" (click)="reload()">Tentar novamente</button>
       }
       <div class="metrics">
         @for (metric of metrics; track metric.status) {
-          <a class="card metric" routerLink="/ordens" [queryParams]="{ status: metric.status }">
-            <span class="metric-icon">
-              <i class="bi" [class]="metric.icon" aria-hidden="true"></i>
-            </span>
+          <a
+            class="card metric"
+            [attr.data-status]="metric.status"
+            routerLink="/ordens"
+            [queryParams]="{ status: metric.status }"
+          >
+            <div class="metric-top">
+              <span class="metric-icon">
+                <i class="bi" [class]="metric.icon" aria-hidden="true"></i>
+              </span>
+              <i class="bi bi-arrow-up-right metric-arrow" aria-hidden="true"></i>
+            </div>
             <h2>{{ statusLabels[metric.status] }}</h2>
             <p>{{ counts()[metric.status] ?? '—' }}</p>
           </a>
@@ -41,31 +66,42 @@ import {
       </div>
       <section class="card oldest" aria-labelledby="oldest-title">
         <div class="queue-heading">
-          <h2 id="oldest-title">Ordens em aberto há mais tempo</h2>
-          <a routerLink="/ordens" [queryParams]="{ fila: 'andamento' }">Ver fila em andamento</a>
+          <div>
+            <p class="ui-eyebrow">PRIORIDADE DE BANCADA</p>
+            <h2 id="oldest-title">Ordens em aberto há mais tempo</h2>
+          </div>
+          <a class="ui-btn ui-btn-sm" routerLink="/ordens" [queryParams]="{ fila: 'andamento' }">
+            Ver fila em andamento
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </a>
         </div>
         @if (oldestFailed()) {
           <app-alert-banner message="Não foi possível carregar a fila." />
-          <button type="button" (click)="reload()">Tentar novamente</button>
+          <button type="button" class="ui-btn" (click)="reload()">Tentar novamente</button>
         } @else if (oldest(); as orders) {
           <ul>
             @for (order of orders; track order.id) {
               <li>
-                <a [routerLink]="['/ordens', order.id]">
-                  <strong>OS {{ order.number.toString().padStart(5, '0') }}</strong>
-                  <span>{{ order.device_model || 'Aparelho sem modelo informado' }}</span>
-                  <span class="muted"
-                    >{{ statusLabels[order.status] }} ·
-                    {{ order.created_at | date: 'dd/MM/yyyy' }}</span
-                  >
+                <a [routerLink]="['/ordens', order.id]" [attr.data-status]="order.status">
+                  <div class="oldest-main">
+                    <span class="order-number">OS {{ order.number.toString().padStart(5, '0') }}</span>
+                    <strong>{{ order.device_model || 'Aparelho sem modelo informado' }}</strong>
+                  </div>
+                  <div class="oldest-meta">
+                    <span class="status-pill">{{ statusLabels[order.status] }}</span>
+                    <time [attr.datetime]="order.created_at">{{ order.created_at | date: 'dd/MM/yyyy' }}</time>
+                  </div>
                 </a>
               </li>
             } @empty {
-              <li class="muted">Nenhuma ordem em andamento.</li>
+              <li class="ui-empty">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <p>Nenhuma ordem em andamento.</p>
+              </li>
             }
           </ul>
         } @else {
-          <p role="status">Carregando fila.</p>
+          <p role="status" class="muted">Carregando fila.</p>
         }
       </section>
     </section>

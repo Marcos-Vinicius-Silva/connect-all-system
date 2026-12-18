@@ -1,5 +1,17 @@
 # Histórico de alterações
 
+## Design System Connect Precision — Etapa 3 (Telas Operacionais e Budgets de CSS)
+
+- Padronizados cabeçalhos (`.ui-page-header`), tabelas (`.ui-table-wrap`), estados vazios e botões em **Visão geral**, **Ordens de serviço**, **Clientes**, **Estoque de peças**, **Equipe**, **Relatórios de operação** e **Gestão de lojas**.
+- Redesenhado o cabeçalho hero do **Detalhe da OS** com faixa superior na cor do status, grade de metadados, navegação por seções em *segmented control* (`.ui-segmented`) e ação financeira **Confirmar recebimento** em `--money`.
+- Otimizados os arquivos `.scss` dos componentes com tokens semânticos (Light/Dark) e primitivos compartilhados para eliminar os avisos de budget de `4.00 kB` no `ng build`.
+
+## Design System Connect Precision — Etapa 2 (Shell, Seleção de Unidade e Login)
+
+- Modernizado o `Shell` (`shell.ts`, `shell.scss`) com sidebar Deep Navy (`#0f172a`), indicador lateral Ciano no item ativo, topbar translúcida com pílula de **Unidade ativa** em destaque e barra de navegação inferior mobile refinada.
+- Redesenhada a seleção de loja `/lojas` (`store-selection.ts`, `store-selection.scss`) com cabeçalho Navy para contraste total do `brand-logo.svg` em Light/Dark mode, cartões interativos por unidade e seletor de tema.
+- Redesenhado o `/login` (`login.ts`, `login.scss`) com identidade institucional Deep Navy & Cobalt/Cyan, layout responsivo mobile-first / split-screen desktop e alternância de tema.
+
 ## Design System Connect Precision — Etapa 1 (Tokens e Primitivos)
 
 - Atualizada a paleta global em `src/styles/_tokens.scss` para **Precision Cobalt & Cyan**, alinhada ao logotipo oficial, com suporte completo a Light e Dark mode, tokens semânticos e cores canônicas dos 8 status da OS.

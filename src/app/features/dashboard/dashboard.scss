@@ -1,75 +1,86 @@
 .dashboard {
-  max-width: 94rem;
-  margin: 0 auto;
-  padding: 1rem;
+  display: grid;
+  gap: 1.15rem;
 }
-.heading {
-  margin-bottom: 1rem;
-  padding: clamp(1rem, 4vw, 2rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--page-banner);
-  box-shadow: var(--shadow);
-  color: var(--banner-text);
-}
-h1 {
-  margin: 0 0 0.4rem;
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  letter-spacing: -0.055em;
-  font-weight: 800;
-}
-p {
-  margin: 0;
-}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
+
 .metric {
-  display: block;
-  padding: clamp(0.75rem, 3vw, 1.25rem);
+  --order-status-color: var(--accent);
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  padding: 1rem 1.1rem;
+  border-top: 3px solid var(--order-status-color);
   color: var(--text);
   text-decoration: none;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
 }
+
+.metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .metric-icon {
   display: inline-grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--page-banner);
-  color: var(--accent);
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--order-status-color) 12%, var(--surface));
+  color: var(--order-status-color);
+  font-size: 1.05rem;
 }
-.metric h2 {
-  font-size: 0.875rem;
-  margin: 0.9rem 0 0.35rem;
+
+.metric-arrow {
   color: var(--muted);
+  font-size: 0.85rem;
+  opacity: 0.7;
 }
+
+.metric h2 {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .metric p {
-  font-size: 1.75rem;
-  font-weight: 750;
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
-@media (min-width: 30rem) {
-  .dashboard {
-    padding: clamp(1rem, 4vw, 2.75rem);
+
+@media (min-width: 48rem) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
 @media (min-width: 72rem) {
   .metrics {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
 .oldest {
-  margin-top: 1rem;
-  padding: clamp(0.875rem, 3vw, 1.25rem);
+  padding: clamp(1rem, 3vw, 1.35rem);
 }
 
 .queue-heading {
@@ -77,19 +88,15 @@ p {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.65rem;
-}
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
 
-.queue-heading h2 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.queue-heading a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
+  h2 {
+    margin: 0;
+    font-size: 1.12rem;
+  }
 }
 
 .oldest ul {
@@ -103,18 +110,50 @@ p {
 }
 
 .oldest li a {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.7rem 0.35rem;
+  --order-status-color: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0.5rem;
+  border-radius: var(--radius-sm);
   color: var(--text);
   text-decoration: none;
-  overflow-wrap: anywhere;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background: var(--surface-subtle);
+  }
 }
 
-.oldest li a:hover {
-  background: var(--page-banner);
+.oldest-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+
+  strong {
+    font-size: 0.94rem;
+    overflow-wrap: anywhere;
+  }
 }
 
-.heading .muted {
-  color: var(--banner-muted);
+.oldest-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.status-pill {
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--order-status-color) 35%, var(--border));
+  background: color-mix(in srgb, var(--order-status-color) 11%, var(--surface));
+  color: var(--order-status-color);
+  font-size: 0.74rem;
+  font-weight: 750;
 }

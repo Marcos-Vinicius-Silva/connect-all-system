@@ -11,27 +11,36 @@ interface StoreOption {
 @Component({
   imports: [ReactiveFormsModule],
   template: `
-    <main class="store-admin">
-      <header class="page-header">
-        <div><p class="eyebrow">ADMINISTRAÇÃO CENTRAL</p><h1>Gestão de lojas</h1><p>Cadastre unidades e mantenha os dados de cada ambiente.</p></div>
+    <main class="store-admin ui-page">
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-buildings"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">ADMINISTRAÇÃO CENTRAL</p>
+            <h1>Gestão de lojas</h1>
+            <p class="ui-page-subtitle">Cadastre unidades e mantenha os dados de cada ambiente.</p>
+          </div>
+        </div>
       </header>
 
       @if (feedback()) { <div class="notice" [class.error]="hasError()">{{ feedback() }}</div> }
 
-      <section class="panel">
+      <section class="card panel">
         <h2><i class="bi bi-plus-circle" aria-hidden="true"></i> Cadastrar nova loja</h2>
         <form [formGroup]="createForm" (ngSubmit)="create()">
           <label>Nome da loja<input formControlName="name" maxlength="120" placeholder="Ex.: Connect São Paulo" /></label>
           <label>Identificador (slug)<input formControlName="slug" maxlength="120" placeholder="connect-sao-paulo" /></label>
-          <button class="primary" type="submit" [disabled]="busy() || createForm.invalid">Cadastrar loja</button>
+          <button class="ui-btn ui-btn-primary" type="submit" [disabled]="busy() || createForm.invalid">Cadastrar loja</button>
         </form>
         <p class="hint">A loja será criada com um ambiente isolado e você será vinculado como proprietário inicial. Depois, use a página Equipe para convidar os responsáveis e colaboradores.</p>
       </section>
 
-      <section class="panel">
-        <div class="section-heading"><h2>Unidades cadastradas</h2><button type="button" (click)="load()">Atualizar</button></div>
-        @if (loading()) { <p>Carregando unidades...</p> }
-        @else if (!stores().length) { <p>Nenhuma loja cadastrada.</p> }
+      <section class="card panel">
+        <div class="section-heading"><h2>Unidades cadastradas</h2><button type="button" class="ui-btn ui-btn-sm" (click)="load()">Atualizar</button></div>
+        @if (loading()) { <p class="muted">Carregando unidades...</p> }
+        @else if (!stores().length) { <p class="muted">Nenhuma loja cadastrada.</p> }
         @else {
           <div class="store-list">
             @for (store of stores(); track store.company_id) {
@@ -40,11 +49,11 @@ interface StoreOption {
                   <form [formGroup]="editForm" (ngSubmit)="save(store.company_id)">
                     <label>Nome<input formControlName="name" maxlength="120" /></label>
                     <label>Identificador<input formControlName="slug" maxlength="120" /></label>
-                    <div class="actions"><button class="primary" type="submit" [disabled]="busy() || editForm.invalid">Salvar alterações</button><button type="button" (click)="cancelEdit()">Cancelar</button></div>
+                    <div class="actions"><button class="ui-btn ui-btn-primary" type="submit" [disabled]="busy() || editForm.invalid">Salvar alterações</button><button type="button" class="ui-btn" (click)="cancelEdit()">Cancelar</button></div>
                   </form>
                 } @else {
                   <div class="store-info"><span class="store-number">UNIDADE {{ store.slot_no }}</span><strong>{{ store.label }}</strong><small>ID: {{ store.company_id }}</small></div>
-                  <button type="button" (click)="edit(store)">Editar</button>
+                  <button type="button" class="ui-btn ui-btn-sm" (click)="edit(store)">Editar</button>
                 }
               </article>
             }
@@ -54,19 +63,21 @@ interface StoreOption {
     </main>
   `,
   styles: [`
-    :host{display:block}.store-admin{max-width:1100px;margin:0 auto;padding:28px;color:var(--text-primary,#20242b)}
-    .page-header{margin-bottom:24px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.13em;color:#64748b;margin:0 0 8px}
-    h1{font-size:clamp(26px,4vw,34px);margin:0 0 8px}h2{font-size:18px;margin:0 0 18px}p{color:var(--text-secondary,#667085)}
-    .panel{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 4px 18px #1018280a}
-    form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}label{display:grid;gap:7px;font-size:13px;font-weight:650}
-    input{width:100%;box-sizing:border-box;border:1px solid var(--border,#d0d5dd);border-radius:9px;padding:11px 12px;background:var(--surface,#fff);color:inherit}
-    button{border:1px solid var(--border,#d0d5dd);border-radius:9px;padding:10px 14px;background:var(--surface,#fff);color:inherit;font-weight:650;cursor:pointer}
-    button.primary{background:#242a33;color:#fff;border-color:#242a33}button:disabled{opacity:.55;cursor:not-allowed}
-    .hint{font-size:12px;margin:14px 0 0}.section-heading,.store-item,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .section-heading h2{margin:0}.store-list{display:grid;gap:10px;margin-top:16px}.store-item{padding:15px;border:1px solid var(--border,#e5e7eb);border-radius:12px}
-    .store-info{display:grid;gap:4px;min-width:0}.store-info strong{font-size:15px}.store-info small{font-size:11px;color:var(--text-secondary,#667085);overflow-wrap:anywhere}
-    .store-number{font-size:10px;letter-spacing:.1em;font-weight:800;color:#64748b}.notice{padding:12px 14px;border-radius:10px;background:#e8f6ee;color:#17663b;margin:14px 0}.notice.error{background:#fff0ef;color:#a12d27}
-    @media(max-width:650px){.store-admin{padding:18px 14px}form{grid-template-columns:1fr}.store-item{align-items:flex-start}.store-item form{width:100%}.actions{flex-wrap:wrap}}
+    :host{display:block}.store-admin{display:grid;gap:1.15rem;max-width:72rem}
+    h2{display:flex;align-items:center;gap:.45rem;font-size:1.08rem;margin:0 0 1rem}h2 i{color:var(--accent)}p{color:var(--muted)}
+    .panel{padding:clamp(1rem,3vw,1.5rem)}
+    form{display:grid;grid-template-columns:1fr;gap:.85rem;align-items:end}
+    label{display:grid;gap:.35rem;font-size:.82rem;font-weight:700;color:var(--muted)}
+    input{width:100%;min-height:2.85rem;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.6rem .75rem;background:var(--surface-subtle);color:var(--text)}
+    .hint{font-size:.8rem;margin:.85rem 0 0}.section-heading,.store-item,.actions{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+    .section-heading h2{margin:0}.store-list{display:grid;gap:.65rem;margin-top:1rem}
+    .store-item{padding:1rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle)}
+    .store-info{display:grid;gap:.2rem;min-width:0}.store-info strong{font-size:.96rem}.store-info small{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
+    .store-number{font-size:.68rem;letter-spacing:.08em;font-weight:800;color:var(--accent)}
+    .notice{padding:.75rem .9rem;border-radius:var(--radius-sm);border:1px solid var(--success-border);background:var(--success-bg);color:var(--success-text);font-weight:650}
+    .notice.error{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-text)}
+    @media(min-width:42rem){form{grid-template-columns:repeat(2,minmax(0,1fr)) auto}}
+    @media(max-width:41.999rem){.store-item{align-items:flex-start;flex-wrap:wrap}.store-item form{width:100%}.actions{flex-wrap:wrap}}
   `],
 })
 export class StoreAdminPage {

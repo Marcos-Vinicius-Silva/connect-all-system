@@ -21,14 +21,29 @@ function csvCell(text: string): string {
   imports: [AlertBanner, ReactiveFormsModule, RouterLink],
   styleUrl: './operations-report.scss',
   template: `
-    <section class="report" aria-labelledby="report-title">
-      <a routerLink="/dashboard">Voltar ao painel</a>
-      <h1 id="report-title">Relatórios de operação</h1>
+    <section class="report ui-page" aria-labelledby="report-title">
+      <a class="ui-back-link" routerLink="/dashboard">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Voltar ao painel
+      </a>
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-bar-chart-line"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">INDICADORES DE DESEMPENHO</p>
+            <h1 id="report-title">Relatórios de operação</h1>
+            <p class="ui-page-subtitle">Acompanhe entregas, SLA, garantias e fila ativa por técnico.</p>
+          </div>
+        </div>
+      </header>
 
-      <form [formGroup]="form" (ngSubmit)="search()">
+      <form class="card report-filters" [formGroup]="form" (ngSubmit)="search()">
         <label>De <input type="date" formControlName="start" max="9999-12-31" required /></label>
         <label>Até <input type="date" formControlName="end" max="9999-12-31" required /></label>
-        <button class="primary" type="submit" [disabled]="form.invalid || loading()">
+        <button class="ui-btn ui-btn-primary" type="submit" [disabled]="form.invalid || loading()">
+          <i class="bi bi-funnel" aria-hidden="true"></i>
           Consultar
         </button>
       </form>
@@ -37,24 +52,27 @@ function csvCell(text: string): string {
         <app-alert-banner [message]="message" />
       }
       @if (loading()) {
-        <p role="status">Carregando relatório.</p>
+        <p role="status" class="muted">Carregando relatório.</p>
       } @else if (result(); as current) {
         <div class="results-header">
-          <p>{{ date(current.period.start) }} a {{ date(current.period.end) }}</p>
-          <button type="button" (click)="exportCsv()">
+          <p class="period-pill">
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            {{ date(current.period.start) }} a {{ date(current.period.end) }}
+          </p>
+          <button type="button" class="ui-btn" (click)="exportCsv()">
             <i class="bi bi-download" aria-hidden="true"></i> Exportar CSV
           </button>
         </div>
         <dl class="metrics">
-          <div>
+          <div class="card report-metric">
             <dt>OS entregues</dt>
             <dd>{{ current.report.delivered_count }}</dd>
           </div>
-          <div>
+          <div class="card report-metric">
             <dt>Tempo médio até a entrega</dt>
             <dd>{{ numeric(current.report.average_hours, ' h') }}</dd>
           </div>
-          <div>
+          <div class="card report-metric">
             <dt>Entregues no prazo</dt>
             <dd>{{ numeric(current.report.on_time_percentage, '%') }}</dd>
             <small
@@ -62,21 +80,23 @@ function csvCell(text: string): string {
               prazo</small
             >
           </div>
-          <div>
+          <div class="card report-metric">
             <dt>Retornos em garantia abertos</dt>
             <dd>{{ current.report.warranty_returns }}</dd>
           </div>
         </dl>
-        <p class="muted">
+        <p class="muted report-note">
           O tempo médio vai da abertura à entrega, em horas corridas. A pontualidade considera as OS
           entregues no período que tinham prazo registrado.
         </p>
 
-        <section aria-labelledby="technician-queue-title">
-          <h2 id="technician-queue-title">Fila atual por técnico</h2>
-          <p class="muted">OS abertas no período e ainda ativas no momento da consulta.</p>
+        <section class="card queue-card" aria-labelledby="technician-queue-title">
+          <div class="queue-card-header">
+            <h2 id="technician-queue-title">Fila atual por técnico</h2>
+            <p class="muted">OS abertas no período e ainda ativas no momento da consulta.</p>
+          </div>
           @if (current.report.queue.length) {
-            <div class="table-scroll" tabindex="0" role="region" aria-label="Fila por técnico">
+            <div class="ui-table-wrap table-scroll" tabindex="0" role="region" aria-label="Fila por técnico">
               <table>
                 <thead>
                   <tr>
@@ -99,7 +119,7 @@ function csvCell(text: string): string {
               </table>
             </div>
           } @else {
-            <p>Nenhuma OS ativa aberta no período.</p>
+            <p class="ui-empty">Nenhuma OS ativa aberta no período.</p>
           }
         </section>
       }

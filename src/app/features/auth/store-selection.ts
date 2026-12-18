@@ -13,36 +13,75 @@ interface StoreOption {
 @Component({
   template: `
     <main class="store-page">
-      <header class="store-header">
-        <div class="brand"><img src="brand-logo.svg" width="230" height="56" style="width: min(230px, 70vw); height: auto;" alt="Connect All System" /></div>
-        <button type="button" class="icon-button" (click)="theme.toggle()" [attr.aria-label]="theme.dark() ? 'Ativar tema claro' : 'Ativar tema escuro'">
-          <i class="bi" [class.bi-sun]="theme.dark()" [class.bi-moon-stars]="!theme.dark()" aria-hidden="true"></i>
-        </button>
+      <header class="store-topbar">
+        <div class="store-topbar-inner">
+          <div class="brand">
+            <img
+              src="brand-logo.svg"
+              width="210"
+              height="51"
+              alt="Connect All System"
+            />
+          </div>
+          <button
+            type="button"
+            class="icon-button store-theme-btn"
+            (click)="theme.toggle()"
+            [attr.aria-label]="theme.dark() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+          >
+            <i
+              class="bi"
+              [class.bi-sun]="theme.dark()"
+              [class.bi-moon-stars]="!theme.dark()"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </div>
       </header>
+
       <section class="store-content">
-        <p class="eyebrow">AMBIENTE DE ACESSO</p>
-        <h1>Selecione sua unidade</h1>
-        <p class="description">Escolha a loja à qual seu cadastro está vinculado para continuar.</p>
+        <div class="store-intro">
+          <p class="eyebrow">AMBIENTE DE ACESSO</p>
+          <h1>Selecione sua unidade</h1>
+          <p class="description">
+            Escolha a loja à qual seu cadastro está vinculado para acessar sua bancada.
+          </p>
+        </div>
 
         @if (loading()) {
           <div class="loading">Carregando unidades...</div>
         } @else if (error()) {
-          <div class="message error">{{ error() }}</div>
+          <div class="message error" role="alert">{{ error() }}</div>
         } @else {
           <div class="store-grid">
             @for (store of stores(); track store.slot_no) {
               <button class="store-card" type="button" (click)="continueToLogin(store)">
-                <span class="store-icon"><i class="bi bi-shop-window" aria-hidden="true"></i></span>
+                <div class="store-card-top">
+                  <span class="store-icon">
+                    <i class="bi bi-shop-window" aria-hidden="true"></i>
+                  </span>
+                  <span class="store-slot">Unidade 0{{ store.slot_no }}</span>
+                </div>
                 <span class="store-name">{{ store.label }}</span>
-                <span class="store-action">Acessar unidade <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                <span class="store-action">
+                  Acessar unidade <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </span>
               </button>
             }
           </div>
         }
-        <p class="footnote">Cada unidade possui seus próprios usuários, clientes e ordens de serviço.</p>
-      @if (auth.isAuthenticated()) {
-        <button type="button" class="sign-out" (click)="switchAccount()">Sair da conta para usar outro acesso</button>
-      }
+
+        <p class="footnote">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          Cada unidade mantém equipe, estoque, clientes e ordens isolados com segurança.
+        </p>
+
+        @if (auth.isAuthenticated()) {
+          <button type="button" class="sign-out" (click)="switchAccount()">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            Sair da conta para usar outro acesso
+          </button>
+        }
       </section>
     </main>
   `,
@@ -74,7 +113,9 @@ export class StoreSelectionPage {
       .select('slot_no, label, company_id')
       .order('slot_no');
     if (error || !data?.length) {
-      this.error.set('As unidades ainda não estão disponíveis. Entre em contato com o administrador.');
+      this.error.set(
+        'As unidades ainda não estão disponíveis. Entre em contato com o administrador.',
+      );
     } else {
       this.stores.set(data as StoreOption[]);
     }
@@ -84,12 +125,16 @@ export class StoreSelectionPage {
   continueToLogin(store: StoreOption): void {
     const next = this.route.snapshot.queryParamMap.get('next');
     if (this.auth.isAuthenticated()) {
-      const membership = this.auth.memberships().find((item) => item.companyId === store.company_id);
+      const membership = this.auth
+        .memberships()
+        .find((item) => item.companyId === store.company_id);
       if (membership) {
         this.auth.selectCompany(store.company_id);
         void this.router.navigateByUrl(next ?? '/dashboard');
       } else {
-        this.error.set('Sua conta não está vinculada a esta unidade. Saia da conta e entre com um usuário autorizado.');
+        this.error.set(
+          'Sua conta não está vinculada a esta unidade. Saia da conta e entre com um usuário autorizado.',
+        );
       }
       return;
     }

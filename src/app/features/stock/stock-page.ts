@@ -15,25 +15,40 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
   imports: [AlertBanner, DatePipe, ReactiveFormsModule],
   styleUrl: './stock.scss',
   template: `
-    <main class="stock-panel" aria-labelledby="stock-title">
-      <h1 id="stock-title">Estoque de peças</h1>
+    <main class="stock-panel ui-page" aria-labelledby="stock-title">
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-box-seam"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">INVENTÁRIO TÉCNICO</p>
+            <h1 id="stock-title">Estoque de peças</h1>
+            <p class="ui-page-subtitle">Acompanhe peças, disponibilidade e reposições da sua assistência.</p>
+          </div>
+        </div>
+        @if (manage() && !loading() && !failed()) {
+          <div class="ui-page-actions" aria-label="Ações de estoque">
+            <button type="button" class="ui-btn" (click)="startPurchase()" [disabled]="!parts().length">
+              <i class="bi bi-truck" aria-hidden="true"></i>
+              Registrar pedido
+            </button>
+            <button type="button" class="ui-btn ui-btn-primary" (click)="edit()">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+              Cadastrar peça
+            </button>
+          </div>
+        }
+      </header>
       @if (message(); as notice) {
         <app-alert-banner [tone]="notice.tone" [message]="notice.text" />
       }
       @if (loading()) {
-        <p role="status">Carregando estoque.</p>
+        <p role="status" class="muted">Carregando estoque.</p>
       } @else if (failed()) {
         <app-alert-banner message="Não foi possível consultar o estoque." />
-        <button type="button" (click)="reload()">Tentar novamente</button>
+        <button type="button" class="ui-btn" (click)="reload()">Tentar novamente</button>
       } @else {
-        @if (manage()) {
-          <section class="stock-actions" aria-label="Ações de estoque">
-            <button type="button" (click)="edit()">Cadastrar peça</button>
-            <button type="button" (click)="startPurchase()" [disabled]="!parts().length">
-              Registrar pedido
-            </button>
-          </section>
-        }
 
         @if (manage() && mode() === 'part') {
           <form class="stock-form" [formGroup]="partForm" (ngSubmit)="savePart()">

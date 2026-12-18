@@ -1,5 +1,23 @@
 # Progresso
 
+## Design System Connect Precision — Etapa 3 (Telas Operacionais e Limpeza de Estilos)
+
+Implementada a Etapa 3 do Design System aprovado (`Connect Precision — Cobalt & Cyan`), padronizando todas as telas operacionais e eliminando os avisos de budget de estilos dos componentes:
+
+- `src/styles/_primitives.scss`: expandidos os primitivos compartilhados com `.ui-page`, `.ui-page-subtitle`, `.ui-page-actions`, `.ui-back-link`, `.ui-btn-sm`, `.ui-btn-accent-outline`, `.ui-segmented`, `.ui-table-wrap` e `.ui-empty`.
+- **Painel (`dashboard.ts` / `dashboard.scss`):** cabeçalho operacional padronizado com atalhos diretos, cartões KPI com faixa superior na cor canônica do status (`[data-status]`) e fila de prioridade com pílula de status colorida.
+- **Detalhe da OS (`service-order-detail.ts` / `service-order-detail.scss`):** hero `.order-overview` com faixa superior dinâmica por status, cabeçalho alinhado ao seletor de status, grade de metadados estruturada, abas horizontais em estilo *segmented control* (`.ui-segmented` para `Resumo | Reparo | Cliente | Histórico`) e botão financeiro **Confirmar recebimento** destacado em `--money`.
+- **Clientes, Estoque, Equipe, Relatórios e Lojas (`clients.*`, `stock-page.ts`, `stock.scss`, `team-page.ts`, `team.scss`, `operations-report.*`, `store-admin.ts`):** substituídos os banners pastel legados e cores fixas por `.ui-page-header` com ícone gradiente Cobalt/Cyan, tabelas `.ui-table-wrap`, cartões responsivos e estados vazios unificados.
+- **Enxugamento de SCSS:** consolidados e higienizados `shell.scss`, `service-orders.scss`, `service-order-detail.scss`, `clients.scss`, `stock.scss`, `payment-receipt-dialog.scss` e `warranty-post-payment-flow.scss` abaixo do limite de aviso (`4.00 kB`) do Angular CLI, trocando cores literais pelos tokens semânticos de Light/Dark mode.
+
+## Design System Connect Precision — Etapa 2 (Shell, Seleção de Unidade e Login)
+
+Implementada a Etapa 2 do Design System aprovado (`Connect Precision — Cobalt & Cyan`):
+
+- `src/app/layouts/dashboard-layout/shell.ts` e `shell.scss`: modernizada a navegação lateral em Deep Navy (`--surface-nav: #0f172a`) com contraste nativo para o logotipo `brand-logo.svg`, item ativo com barra lateral Ciano (`--brand-cyan`) e fundo translúcido, barra superior leve com desfoque (`backdrop-filter: blur(12px)`), pílula destacada de **Unidade ativa** (com acesso rápido à troca de loja e perfil no popover) e navegação inferior mobile de 6 itens refinada.
+- `src/app/features/auth/store-selection.ts` e `store-selection.scss`: corrigida a legibilidade do `brand-logo.svg` no tema claro (enquadrando o cabeçalho da marca em `--surface-nav`), padronizados os cartões de seleção de unidade com hover Cobalt, avatar de iniciais, selo de papel (`Proprietário`, `Administrador`, `Técnico`) e botão de alternância de tema.
+- `src/app/features/auth/login.ts` e `login.scss`: redesenhada a tela de acesso em layout split-screen (painel institucional Deep Navy com marca oficial e destaques operacionais no desktop; cabeçalho compacto Navy + formulário limpo no mobile) com alternância de tema Claro/Escuro integrada.
+
 ## Design System Connect Precision — Etapa 1 (Fundação, Tokens e Primitivos)
 
 Implementada a Etapa 1 do Design System aprovado (`Connect Precision — Cobalt & Cyan`):

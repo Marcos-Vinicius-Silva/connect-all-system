@@ -1,12 +1,17 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Auth } from '../../core/services/auth';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
+import { Auth, companyRoleLabels } from '../../core/services/auth';
 import { Theme } from '../../core/services/theme';
 import { environment } from '../../../environments/environment';
 
 @Component({
   imports: [RouterLink, RouterLinkActive, RouterOutlet, ReactiveFormsModule],
+  host: {
+    '(document:pointerdown)': 'closeAccountMenuOnOutside($event)',
+  },
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
       <aside id="navigation" class="sidebar">
@@ -16,8 +21,15 @@ import { environment } from '../../../environments/environment';
             src="brand-logo.svg"
             width="190"
             height="46"
-            style="width: 190px; height: auto; max-width: 100%;"
             alt="Connect All System"
+          />
+          <img
+            class="brand-compact"
+            src="favicon.svg"
+            width="36"
+            height="36"
+            alt=""
+            aria-hidden="true"
           />
         </a>
         <nav
@@ -88,7 +100,9 @@ import { environment } from '../../../environments/environment';
       </aside>
       <div class="workspace">
         <header class="header">
-          <img class="brand-icon mobile-brand" src="favicon.svg" width="40" height="40" alt="" />
+          <a class="mobile-brand-badge" routerLink="/dashboard" aria-label="Painel inicial">
+            <img class="brand-icon mobile-brand" src="favicon.svg" width="34" height="34" alt="" />
+          </a>
           <button
             type="button"
             class="icon-button desktop-toggle"
@@ -99,11 +113,11 @@ import { environment } from '../../../environments/environment';
           >
             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
           </button>
-          <span class="header-label">Área de trabalho</span>
+          <span class="header-label">{{ activeSectionLabel() }}</span>
           <div class="header-actions">
             <button
               type="button"
-              class="icon-button"
+              class="icon-button theme-toggle"
               (click)="theme.toggle()"
               [attr.aria-label]="theme.dark() ? 'Ativar tema claro' : 'Ativar tema escuro'"
             >
@@ -114,12 +128,22 @@ import { environment } from '../../../environments/environment';
                 aria-hidden="true"
               ></i>
             </button>
-            <details class="account-menu">
+            <details #accountDetails class="account-menu">
               <summary class="account" aria-label="Abrir menu da conta">
-                <i class="bi bi-person-circle" aria-hidden="true"></i
-                ><span>{{ auth.activeMembership()?.companyName ?? 'Conta' }}</span>
+                <i class="bi bi-shop" aria-hidden="true"></i>
+                <span class="unit-name">{{ auth.activeMembership()?.companyName ?? 'Conta' }}</span>
+                <i class="bi bi-chevron-down account-chevron" aria-hidden="true"></i>
               </summary>
               <div class="popover account-popover">
+                <div class="account-identity">
+                  <strong>{{ auth.activeMembership()?.companyName ?? 'Unidade' }}</strong>
+                  <small>
+                    {{ activeRoleLabel() }}
+                    @if (auth.user()?.email; as email) {
+                      · {{ email }}
+                    }
+                  </small>
+                </div>
                 @if (auth.memberships().length > 1) {
                   <label for="company">Unidade ativa</label>
                   <select
@@ -133,7 +157,9 @@ import { environment } from '../../../environments/environment';
                     }
                   </select>
                 }
-                <button type="button" (click)="signOut()">Sair</button>
+                <button type="button" class="signout-btn" (click)="signOut()">
+                  <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sair da conta
+                </button>
               </div>
             </details>
           </div>
@@ -149,9 +175,36 @@ export class Shell {
   readonly auth = inject(Auth);
   readonly appVersion = environment.appVersion;
   private readonly router = inject(Router);
+  private readonly accountDetails = viewChild<ElementRef<HTMLDetailsElement>>('accountDetails');
   readonly collapsed = signal(false);
   readonly companyControl = new FormControl('', { nonNullable: true });
   readonly toggle = (value: boolean): boolean => !value;
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly activeSectionLabel = computed(() => {
+    const url = this.currentUrl();
+    if (url.startsWith('/ordens/')) return 'Detalhes da OS';
+    if (url.startsWith('/ordens')) return 'Ordens de serviço';
+    if (url.startsWith('/clientes')) return 'Clientes';
+    if (url.startsWith('/estoque')) return 'Estoque e compras';
+    if (url.startsWith('/equipe')) return 'Equipe da loja';
+    if (url.startsWith('/gestao-lojas')) return 'Gestão de lojas';
+    if (url.startsWith('/relatorios')) return 'Relatórios de operação';
+    return 'Visão geral';
+  });
+
+  readonly activeRoleLabel = computed(() => {
+    const role = this.auth.activeMembership()?.role;
+    return role ? companyRoleLabels[role] : 'Membro';
+  });
 
   constructor() {
     this.refreshForNewVersion();
@@ -161,6 +214,14 @@ export class Shell {
         this.companyControl.setValue(activeCompanyId, { emitEvent: false });
       }
     });
+  }
+
+  closeAccountMenuOnOutside(event: PointerEvent): void {
+    const details = this.accountDetails()?.nativeElement;
+    if (!details?.open) return;
+    const target = event.target;
+    if (target instanceof Node && details.contains(target)) return;
+    details.open = false;
   }
 
   private refreshForNewVersion(): void {
@@ -180,12 +241,13 @@ export class Shell {
   selectCompany(event: Event): void {
     const companyId = (event.target as HTMLSelectElement).value;
     this.auth.selectCompany(companyId);
-    this.companyControl.setValue(this.auth.activeMembership()?.companyId ?? '', { emitEvent: false });
+    this.companyControl.setValue(this.auth.activeMembership()?.companyId ?? '', {
+      emitEvent: false,
+    });
   }
 
   async signOut(): Promise<void> {
     await this.auth.signOut();
     await this.router.navigate(['/login']);
   }
-
 }

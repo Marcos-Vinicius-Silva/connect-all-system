@@ -12,14 +12,28 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
     <main class="login">
       <section class="login-story">
         <div class="brand">
-          <img src="brand-logo.svg" width="280" height="68" style="width: min(100%, 280px); height: auto;" alt="Connect All System" />
+          <img
+            src="brand-logo.svg"
+            width="250"
+            height="60"
+            alt="Connect All System"
+          />
         </div>
-        <div>
+        <div class="story-copy">
           <p class="eyebrow">GESTÃO PARA ASSISTÊNCIAS TÉCNICAS</p>
           <h1>Sua bancada.<br />Seu negócio.</h1>
-          <p>Gerencie o atendimento do primeiro contato à entrega do aparelho.</p>
+          <p class="story-lead">
+            Gerencie o atendimento técnico da entrada à garantia digital com rastreabilidade por
+            unidade.
+          </p>
+          <ul class="story-pillars" aria-label="Recursos da plataforma">
+            <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Fila e status em tempo real</li>
+            <li><i class="bi bi-box-seam" aria-hidden="true"></i> Estoque e reservas integrados</li>
+            <li><i class="bi bi-shield-check" aria-hidden="true"></i> Recebimento e garantia digital</li>
+          </ul>
         </div>
       </section>
+
       <section class="login-main">
         <button
           type="button"
@@ -34,10 +48,20 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
             aria-hidden="true"
           ></i>
         </button>
+
         <div class="login-card">
-          <button type="button" class="back-link" (click)="backToStores()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar unidade</button>
+          <button type="button" class="back-link" (click)="backToStores()">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Trocar unidade
+          </button>
+
+          <div class="store-badge">
+            <i class="bi bi-shop" aria-hidden="true"></i>
+            <span>{{ selectedStoreName }}</span>
+          </div>
+
           <h2>Acesse sua conta</h2>
-          <p class="muted">Unidade selecionada: <strong>{{ selectedStoreName }}</strong></p>
+          <p class="muted">Entre com suas credenciais vinculadas a esta unidade.</p>
+
           <form [formGroup]="form" (ngSubmit)="submit()">
             <label for="email">E-mail</label>
             <input
@@ -53,12 +77,15 @@ import { orderLoginDestination } from '../../core/utils/order-login-destination'
               type="password"
               autocomplete="current-password"
               formControlName="password"
+              placeholder="••••••••"
             />
-            <button class="primary" type="submit" [disabled]="form.invalid || submitting()">
+            <button class="primary login-submit" type="submit" [disabled]="form.invalid || submitting()">
               {{ submitting() ? 'Entrando...' : 'Entrar' }}
             </button>
           </form>
+
           @if (error()) {
+            <p class="login-error" role="alert">{{ error() }}</p>
             <app-alert-banner [message]="error()" />
           }
         </div>
@@ -75,7 +102,8 @@ export class Login {
   readonly submitting = signal(false);
   readonly error = signal('');
   readonly selectedStoreId = this.route.snapshot.queryParamMap.get('loja') ?? '';
-  readonly selectedStoreName = this.route.snapshot.queryParamMap.get('nome') ?? 'Unidade selecionada';
+  readonly selectedStoreName =
+    this.route.snapshot.queryParamMap.get('nome') ?? 'Unidade selecionada';
   readonly form = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
@@ -101,7 +129,11 @@ export class Login {
     this.error.set('');
 
     try {
-      await this.auth.signIn(this.form.controls.email.value, this.form.controls.password.value, this.selectedStoreId);
+      await this.auth.signIn(
+        this.form.controls.email.value,
+        this.form.controls.password.value,
+        this.selectedStoreId,
+      );
       const next = orderLoginDestination(this.route.snapshot.queryParamMap.get('next'));
       await this.router.navigateByUrl(
         this.auth.activeMembership() ? (next ?? '/dashboard') : '/lojas',

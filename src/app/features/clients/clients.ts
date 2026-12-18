@@ -10,13 +10,19 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
 @Component({
   imports: [AlertBanner, AlertStack, DialogAlerts, ReactiveFormsModule],
   template: `
-    <section class="clients-page" aria-labelledby="clients-title">
-      <header class="page-heading">
-        <div>
-          <p class="eyebrow">CADASTRO RÁPIDO</p>
-          <h1 id="clients-title">Clientes</h1>
+    <section class="clients-page ui-page" aria-labelledby="clients-title">
+      <header class="ui-page-header">
+        <div class="ui-page-title-group">
+          <span class="ui-page-icon" aria-hidden="true">
+            <i class="bi bi-people"></i>
+          </span>
+          <div>
+            <p class="ui-eyebrow">CADASTRO RÁPIDO</p>
+            <h1 id="clients-title">Clientes</h1>
+            <p class="ui-page-subtitle">Consulte contatos, documentos e abra novas OS rapidamente.</p>
+          </div>
         </div>
-        <button type="button" class="secondary" (click)="openNewClient(clientDialog)">
+        <button type="button" class="ui-btn ui-btn-primary" (click)="openNewClient(clientDialog)">
           <i class="bi bi-person-plus" aria-hidden="true"></i>
           Novo cliente
         </button>
@@ -135,9 +141,9 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
         </div>
 
         @if (loading()) {
-          <p class="empty-list">Carregando clientes...</p>
+          <p class="ui-empty">Carregando clientes...</p>
         } @else if (filteredClients().length === 0) {
-          <div class="empty-list">
+          <div class="ui-empty">
             <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
             <p>Nenhum cliente encontrado</p>
             <span class="muted">Cadastre o primeiro cliente desta empresa.</span>
@@ -159,19 +165,21 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                   <dt>E-mail</dt>
                   <dd>{{ item.email ?? 'Não informado' }}</dd>
                 </dl>
-                @if (canEditClient(item)) {
-                  <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
-                    <i class="bi bi-pencil" aria-hidden="true"></i> Editar cliente
+                <div class="client-actions">
+                  @if (canEditClient(item)) {
+                    <button type="button" class="ui-btn ui-btn-sm edit-client" (click)="openEditClient(item, clientDialog)">
+                      <i class="bi bi-pencil" aria-hidden="true"></i> Editar cliente
+                    </button>
+                  }
+                  <button type="button" class="ui-btn ui-btn-sm ui-btn-accent-outline open-order" (click)="openOrder(item.id)">
+                    <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
+                    Abrir OS
                   </button>
-                }
-                <button type="button" class="open-order" (click)="openOrder(item.id)">
-                  <i class="bi bi-clipboard-plus" aria-hidden="true"></i>
-                  Abrir OS
-                </button>
+                </div>
               </article>
             }
           </div>
-          <div class="table-wrap desktop-table">
+          <div class="ui-table-wrap desktop-table">
             <table>
               <thead>
                 <tr>
@@ -205,13 +213,13 @@ import { Client, Clients, PersonType } from '../../core/services/clients';
                     <td>
                       <div class="client-actions">
                         @if (canEditClient(item)) {
-                          <button type="button" class="edit-client" (click)="openEditClient(item, clientDialog)">
+                          <button type="button" class="ui-btn ui-btn-sm edit-client" (click)="openEditClient(item, clientDialog)">
                             <i class="bi bi-pencil" aria-hidden="true"></i> Editar
                           </button>
                         }
                         <button
                           type="button"
-                          class="open-order"
+                          class="ui-btn ui-btn-sm ui-btn-accent-outline open-order"
                           (click)="openOrder(item.id)"
                           aria-label="Abrir ordem de serviço para {{ item.name }}"
                         >
