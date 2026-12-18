@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## Sequência pós-pagamento de garantia (Checklist de saída, Impressão A4/Térmica e WhatsApp)
+
+- Adicionado o componente `WarrantyPostPaymentFlow` integrado ao modal **Confirmar recebimento**, abrindo automaticamente após quitar a OS (e disponível em **Imprimir garantia** nos detalhes de OS pagas/entregues).
+- Implementada a etapa **Realizar checklist de saída** com contadores, itens por categoria configuráveis pela loja, coleta de assinatura de saída em SVG e upload de fotos da entrega no bucket `service-order-photos`.
+- Implementada a etapa **Imprimir Garantia** com vigência padrão de 90 dias editável, **Padrão A4**, **Recibo Térmico (80mm/58mm)** e **Enviar pelo WhatsApp** (com link de acompanhamento, PDF com opção de fotos, link público de garantia e prévia da mensagem).
+- Aplicada no Supabase (`jcmsfcoztjsdsukfnihz`) a migration `202612180001_add_exit_checklist_and_warranty_flow.sql` liberando garantia também para status **Pago** e criando `company_exit_checklist_items`, `service_order_exit_checklists` e RPCs seguros.
+
 ## Filtro rápido por status na lista de OS
 
 - Substituídas as abas superiores `Todas / Em andamento / Lixeira` pela barra de chips de filtro rápido por status com contadores e cores consistentes.
@@ -8,10 +15,10 @@
 ## Fluxo unificado de recebimento e status Pago (Fase 1)
 
 - Documentada a regra unificada das 3 fases em `docs/proposals/PROPOSTA_FLUXO_PAGAMENTO_PAGO.md` e atualizada em `docs/BUSINESS_RULES.md`.
-- Criado o modal unificado **Confirmar recebimento** (`PaymentReceiptDialog`) com subtotal, desconto em `R$` ou `%` (atalhos `5%`, `10%`, `20%`, `30%`, restrito a proprietário/administrador), data, múltiplas formas de pagamento, taxa percentual com repasse opcional ao cliente, responsável pela etapa, brinde opcional e retirada do aparelho.
-- Integrado o mesmo fluxo ao selecionar o status **Pago** na listagem e no detalhe da OS, na aba Financeiro (`OrderPaymentsPanel`) e nas ações rápidas da listagem.
-- Criada a migration `202612170002_unified_payment_receipt_flow.sql` com `order_payment_discounts`, `order_payment_receipts`, colunas de taxa/valor cobrado em `order_payments`, `picked_up_at` em `service_orders` e o RPC idempotente `confirm_order_payment_receipt` (com baixa automática das peças reservadas quando marcado *Já retirou*).
-- Adicionados testes unitários em `payment-receipt.spec.ts` e cenários Playwright desktop/mobile para recebimento pelo status **Pago** e pelo detalhe da OS.
+- Removida a aba `Financeiro` do detalhe da OS, mantendo o orçamento online na aba `Reparo` e centralizando o pagamento pelo modal unificado **Confirmar recebimento** (no seletor de status **Pago**, no resumo do detalhe e nas ações rápidas).
+- Criado o modal unificado **Confirmar recebimento** (`PaymentReceiptDialog`) com pilha de alertas e feedback inline visível, subtotal, desconto em `R$` ou `%` (atalhos `5%`, `10%`, `20%`, `30%`, restrito a proprietário/administrador), data, múltiplas formas de pagamento, taxa percentual com repasse opcional ao cliente, responsável pela etapa, brinde opcional e retirada do aparelho.
+- Aplicada no Supabase (`jcmsfcoztjsdsukfnihz`) a migration `202612170002_unified_payment_receipt_flow.sql` com `order_payment_discounts`, `order_payment_receipts`, colunas de taxa/valor cobrado em `order_payments`, `picked_up_at` em `service_orders` e o RPC idempotente `confirm_order_payment_receipt` (com baixa automática das peças reservadas quando marcado *Já retirou*).
+- Adicionados testes unitários em `payment-receipt.spec.ts` e cenários Playwright desktop/mobile para recebimento pelo status **Pago** na lista e no detalhe da OS.
 
 ## Valor da OS no cartão
 

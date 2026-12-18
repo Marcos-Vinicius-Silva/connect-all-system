@@ -508,7 +508,7 @@ begin
     end if;
     if effective_discount_type = 'percent' then
       if effective_discount_value > 100 then
-        raise exception 'O desconto percentual deve estar entre 0% e 100%.';
+        raise exception 'O desconto percentual deve estar entre 0%% e 100%%.';
       end if;
       new_discount_cents := round(current_subtotal::numeric * effective_discount_value / 100.0)::bigint;
     else

@@ -1,12 +1,22 @@
 # Progresso
 
+## Sequência pós-pagamento: Checklist de saída, Imprimir Garantia e Enviar via WhatsApp (Fases 2 e 3)
+
+Concluída a sequência pós-pagamento integrada ao modal **Confirmar recebimento** (e acessível pelo atalho **Imprimir garantia** nos detalhes de OS pagas ou entregues):
+
+1. **Realizar checklist de saída:** contadores em tempo real (`Conferidos`, `Atenção`, `Não testados`), categorias (`Celular`, `Tablet`, `Notebook`, `Outro`) com 7 itens padrão e adição de novos itens por loja (`company_exit_checklist_items`), coleta de assinatura de saída em tela (`SVG` vetorial), upload de fotos da entrega no bucket privado `service-order-photos` (`photo_type = 'entrega'`) e opções **Continuar para garantia**, **Voltar ao pagamento** e **Pular**.
+2. **Imprimir Garantia:** emissão automática da garantia de 90 dias (editável) liberada para OS com status **Pago** ou **Entregue**, com impressão **Padrão A4** (termo completo com itens, financeiro, checklist, fotos e assinaturas), **Recibo Térmico (80mm/58mm)** e atalho **Enviar pelo WhatsApp**.
+3. **Enviar via WhatsApp:** geração/cópia do link de acompanhamento em tempo real, geração do PDF A4 com opção de incluir fotos anexadas, link público de garantia e prévia da mensagem pronta para envio via `wa.me`.
+
+A migration `202612180001_add_exit_checklist_and_warranty_flow.sql` foi aplicada ao Supabase Connect All System (`jcmsfcoztjsdsukfnihz`), com RLS ativo e permissões conferidas.
+
 ## Filtro rápido por status na listagem de OS
 
 Substituída a barra superior `Todas / Em andamento / Lixeira` pelos chips de filtro rápido por status (`Todos`, `Em Análise`, `Aguardando Peça`, `Em Serviço`, `Concluído`, `Pago`, `Interrompido` e `Entregue` conforme a fila selecionada), com ícones, cores do status e contadores em tempo real. As filas (`Em andamento`, `Lixeira`, `Finalizadas`, `Minhas OS`, etc.) continuam acessíveis pelo botão `Filtros`, contabilizadas no indicador de filtros ativos.
 
 ## Fluxo unificado de recebimento e status Pago (Fase 1)
 
-Implementada a Fase 1 do fluxo unificado de recebimento (`docs/proposals/PROPOSTA_FLUXO_PAGAMENTO_PAGO.md`). Selecionar o status **Pago** na lista ou no detalhe da OS agora abre o modal **Confirmar recebimento** (sempre que não houver orçamento pendente e o perfil estiver autorizado), usando a mesma regra e o mesmo componente acionado no painel de pagamentos da aba Financeiro e das Ações rápidas. O modal suporta subtotal combinado, desconto em `R$` ou `%` com atalhos (`5%`, `10%`, `20%`, `30%`, restrito a proprietário/administrador, inclusive preservando o valor original de orçamentos aprovados), data de recebimento, múltiplas formas de pagamento com `% Taxa` e repasse opcional ao cliente, responsável pela etapa, brinde opcional e registro de retirada do aparelho (com baixa automática das peças reservadas no estoque e encerramento como **Entregue** quando *Já retirou*, ou manutenção em **Pago** quando *Ainda não retirou*). A migration `202612170002_unified_payment_receipt_flow.sql` cria `order_payment_discounts`, `order_payment_receipts` (já preparado com `cash_register_id` nulo para o futuro módulo de Caixa) e o RPC transacional `confirm_order_payment_receipt`; ainda precisa ser aplicada ao Supabase remoto. Build, lint, 18 testes unitários (incluindo 5 de cálculo de recebimento) e 8 cenários Playwright em Chromium desktop/mobile passaram.
+Implementada a Fase 1 do fluxo unificado de recebimento (`docs/proposals/PROPOSTA_FLUXO_PAGAMENTO_PAGO.md`). Removida a aba `Financeiro` dos detalhes da OS (mantendo o orçamento online na aba `Reparo`), centralizando o recebimento ao selecionar o status **Pago** na lista ou no detalhe da OS, no atalho do resumo da OS e nas ações rápidas. O modal **Confirmar recebimento** inclui `<app-alert-stack />` e avisos inline visíveis no corpo do diálogo, pré-preenchimento do subtotal a partir dos itens quando necessário, desconto em `R$` ou `%` com atalhos (`5%`, `10%`, `20%`, `30%`, restrito a proprietário/administrador, preservando o valor original de orçamentos aprovados), data de recebimento, múltiplas formas de pagamento com `% Taxa` e repasse opcional ao cliente, responsável pela etapa, brinde opcional e retirada do aparelho (com baixa automática das peças reservadas no estoque e encerramento como **Entregue** quando *Já retirou*, ou manutenção em **Pago** quando *Ainda não retirou*). A migration `202612170002_unified_payment_receipt_flow.sql` foi aplicada ao projeto Supabase Connect All System (`jcmsfcoztjsdsukfnihz`), com RLS habilitado e permissão de execução confirmada para `authenticated` e negada a `anon`. Build, lint, 18 testes unitários e os cenários Playwright em Chromium desktop/mobile passaram.
 
 ## Valor da OS na lista
 

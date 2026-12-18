@@ -160,9 +160,11 @@ export class OrderPayments {
     if (!client) throw new Error('Conexão indisponível.');
     const { data, error } = await client.rpc(name, fields);
     if (error) {
-      throw new Error(
-        error.code === 'P0001' ? error.message : 'Não foi possível concluir a operação.',
-      );
+      if (error.code === 'P0001') throw new Error(error.message);
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        throw new Error('Função de recebimento ainda não disponível no banco de dados.');
+      }
+      throw new Error(error.message || 'Não foi possível concluir a operação.');
     }
     return data as T;
   }

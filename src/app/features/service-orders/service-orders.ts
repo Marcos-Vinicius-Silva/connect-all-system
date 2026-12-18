@@ -2011,9 +2011,13 @@ export class ServiceOrdersPage {
 
   onOrderReceiptConfirmed(result: ConfirmPaymentReceiptResult): void {
     const order = this.receiptOrder();
-    this.receiptOrder.set(null);
     if (!order) return;
     this.applyReceiptUpdate(order.id, result);
+    this.receiptOrder.update((current) =>
+      current && current.id === order.id
+        ? { ...current, status: result.status, total_cents: result.total }
+        : current,
+    );
     this.error.set(false);
     this.message.set(
       result.status === 'entregue'
@@ -2046,12 +2050,18 @@ export class ServiceOrdersPage {
   }
 
   private toReceiptContext(order: ServiceOrder): PaymentReceiptOrderContext {
+    const itemsSum =
+      order.service_order_items?.reduce(
+        (sum, item) => sum + item.unit_price_cents * item.quantity,
+        0,
+      ) ?? null;
     return {
       id: order.id,
       number: order.number,
       status: order.status,
       deviceModel: order.device_model ?? null,
       clientName: order.clients?.name ?? null,
+      fallbackSubtotalCents: order.total_cents ?? itemsSum,
     };
   }
 

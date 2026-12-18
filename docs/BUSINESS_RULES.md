@@ -10,7 +10,7 @@ O briefing fornecido na abertura do projeto é a fonte de verdade. Esta página 
 - Acompanhamento público usa token seguro e apresenta apenas os campos autorizados. A comunicação inicial usa links wa.me.
 - Estoque usa transações para entradas, saídas, reservas, ajustes, baixas e estornos.
 - O financeiro suporta pagamentos parciais, controle de duplicidade e histórico de estornos.
-- Garantias respeitam a legislação e vinculam retornos à OS original.
+- Garantias respeitam a legislação (padrão de 90 dias a partir do pagamento ou entrega, com termos editáveis), podem ser emitidas assim que a OS estiver **Pago** ou **Entregue**, incluem sequência pós-pagamento de checklist de saída configurável por categoria, assinatura de saída opcional, fotos da entrega opcionais, impressão **Padrão A4**, **Recibo Térmico (80mm/58mm)** e compartilhamento via WhatsApp, além de vincular retornos à OS original.
 - Documentos e anexos contêm apenas informações necessárias ao atendimento.
 
 A matriz de permissões, as transições válidas e os critérios de desconto serão detalhados antes da implementação dos respectivos módulos.

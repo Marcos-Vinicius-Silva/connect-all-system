@@ -39,7 +39,11 @@ import {
   type PickupStatus,
 } from '../../core/utils/payment-receipt';
 import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
-import { DialogAlerts } from '../../shared/alert-stack';
+import { AlertStack, DialogAlerts } from '../../shared/alert-stack';
+import {
+  WarrantyPostPaymentFlow,
+  type PostPaymentStage,
+} from '../warranties/warranty-post-payment-flow';
 
 export interface PaymentReceiptOrderContext {
   id: string;
@@ -47,6 +51,7 @@ export interface PaymentReceiptOrderContext {
   status: ServiceOrderStatus;
   deviceModel: string | null;
   clientName: string | null;
+  fallbackSubtotalCents?: number | null;
 }
 
 interface PaymentLegRow {
@@ -59,7 +64,7 @@ interface PaymentLegRow {
 
 @Component({
   selector: 'app-payment-receipt-dialog',
-  imports: [AlertBanner, DialogAlerts],
+  imports: [AlertBanner, AlertStack, DialogAlerts, WarrantyPostPaymentFlow],
   styleUrl: './payment-receipt-dialog.scss',
   template: `
     <dialog
@@ -70,6 +75,16 @@ interface PaymentLegRow {
       (cancel)="saving() && $event.preventDefault()"
       (close)="handleNativeClose()"
     >
+      @if (viewMode() === 'warranty' && order(); as currentOrder) {
+        <app-warranty-post-payment-flow
+          [company]="company()"
+          [orderId]="currentOrder.id"
+          [orderNumber]="currentOrder.number"
+          [initialStage]="initialWarrantyStage()"
+          (backToPayment)="returnToPaymentView()"
+          (closeFlow)="close()"
+        />
+      } @else {
       <div class="receipt-shell">
         <header class="receipt-header">
           <div class="receipt-title-group">
@@ -101,6 +116,10 @@ interface PaymentLegRow {
           }
 
           @if (notice(); as message) {
+            <p class="inline-alert" [attr.data-tone]="message.tone" role="alert">
+              <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+              <span>{{ message.text }}</span>
+            </p>
             <app-alert-banner [tone]="message.tone" [message]="message.text" />
           }
 
@@ -518,26 +537,42 @@ interface PaymentLegRow {
             }
 
             @if (validationMessage(); as warning) {
-              <app-alert-banner tone="warning" [message]="warning" />
+              <p class="inline-alert" data-tone="warning" role="status">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <span>{{ warning }}</span>
+              </p>
             }
           }
         </div>
 
         <footer class="receipt-footer">
-          <button
-            type="button"
-            class="confirm-btn"
-            [disabled]="loading() || loadFailed() || saving() || !!validationMessage()"
-            (click)="confirm()"
-          >
-            <i class="bi bi-check-circle" aria-hidden="true"></i>
-            <span>{{ saving() ? 'Confirmando…' : 'Confirmar recebimento' }}</span>
-          </button>
+          @if (settledAfterConfirm()) {
+            <button
+              type="button"
+              class="confirm-btn"
+              (click)="viewMode.set('warranty')"
+            >
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              <span>Continuar para garantia</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="confirm-btn"
+              [disabled]="loading() || loadFailed() || saving() || !!validationMessage()"
+              (click)="confirm()"
+            >
+              <i class="bi bi-check-circle" aria-hidden="true"></i>
+              <span>{{ saving() ? 'Confirmando…' : 'Confirmar recebimento' }}</span>
+            </button>
+          }
           <button type="button" class="cancel-btn" [disabled]="saving()" (click)="close()">
-            Cancelar
+            {{ settledAfterConfirm() ? 'Fechar' : 'Cancelar' }}
           </button>
         </footer>
       </div>
+      }
+      <app-alert-stack />
     </dialog>
   `,
 })
@@ -552,15 +587,21 @@ export class PaymentReceiptDialog {
   private previousBodyOverflow: string | null = null;
   private activeAttempt: { signature: string; receiptId: string; legIds: string[] } | null = null;
   private userEditedLegs = false;
+  private loadedOrderId: string | null = null;
 
   readonly company = input.required<string>();
   readonly order = input<PaymentReceiptOrderContext | null>(null);
   readonly open = input<boolean>(false);
   readonly canManage = input.required<boolean>();
   readonly requireSettlement = input<boolean>(false);
+  readonly initialView = input<'payment' | 'warranty'>('payment');
+  readonly initialWarrantyStage = input<PostPaymentStage>('checklist');
 
   readonly closed = output<void>();
   readonly confirmed = output<ConfirmPaymentReceiptResult>();
+
+  readonly viewMode = signal<'payment' | 'warranty'>('payment');
+  readonly settledAfterConfirm = signal(false);
 
   readonly loading = signal(false);
   readonly loadFailed = signal(false);
@@ -686,16 +727,26 @@ export class PaymentReceiptDialog {
     effect(() => {
       const shouldOpen = this.open();
       const targetOrder = this.order();
+      const company = this.company();
       const dialog = this.dialogEl().nativeElement;
 
       if (shouldOpen && targetOrder) {
-        if (!dialog.open) {
+        const wasClosed = !dialog.open;
+        if (wasClosed) {
           this.lockBodyScroll();
           dialog.showModal();
         }
-        void this.loadOrderData(this.company(), targetOrder.id);
-      } else if (dialog.open) {
-        dialog.close();
+        if (wasClosed || this.loadedOrderId !== targetOrder.id) {
+          this.loadedOrderId = targetOrder.id;
+          this.settledAfterConfirm.set(false);
+          this.viewMode.set(this.initialView());
+          if (this.initialView() === 'payment') {
+            void this.loadOrderData(company, targetOrder);
+          }
+        }
+      } else {
+        this.loadedOrderId = null;
+        if (dialog.open) dialog.close();
       }
     });
   }
@@ -703,7 +754,7 @@ export class PaymentReceiptDialog {
   reload(): void {
     const targetOrder = this.order();
     if (!targetOrder) return;
-    void this.loadOrderData(this.company(), targetOrder.id);
+    void this.loadOrderData(this.company(), targetOrder);
   }
 
   close(): void {
@@ -715,9 +766,20 @@ export class PaymentReceiptDialog {
 
   handleNativeClose(): void {
     this.restoreBodyScroll();
+    this.loadedOrderId = null;
     this.activeAttempt = null;
+    this.settledAfterConfirm.set(false);
+    this.viewMode.set('payment');
     this.notice.set(null);
     this.closed.emit();
+  }
+
+  returnToPaymentView(): void {
+    this.viewMode.set('payment');
+    const targetOrder = this.order();
+    if (targetOrder) {
+      void this.loadOrderData(this.company(), targetOrder);
+    }
   }
 
   onSubtotalInput(event: Event): void {
@@ -853,8 +915,13 @@ export class PaymentReceiptDialog {
 
       this.activeAttempt = null;
       this.confirmed.emit(result);
-      const dialog = this.dialogEl().nativeElement;
-      if (dialog.open) dialog.close();
+      if (result.balance === 0 && (result.status === 'pago' || result.status === 'entregue')) {
+        this.settledAfterConfirm.set(true);
+        this.viewMode.set('warranty');
+      } else {
+        const dialog = this.dialogEl().nativeElement;
+        if (dialog.open) dialog.close();
+      }
     } catch (error) {
       this.notice.set({
         tone: 'error',
@@ -918,7 +985,11 @@ export class PaymentReceiptDialog {
     }
   }
 
-  private async loadOrderData(company: string, orderId: string): Promise<void> {
+  private async loadOrderData(
+    company: string,
+    targetOrder: PaymentReceiptOrderContext,
+  ): Promise<void> {
+    const orderId = targetOrder.id;
     const version = ++this.loadVersion;
     this.loading.set(true);
     this.loadFailed.set(false);
@@ -938,7 +1009,12 @@ export class PaymentReceiptDialog {
       this.hasPendingQuote.set(quotes.some((quote) => quote.state === 'pending'));
       this.members.set(members);
 
-      this.subtotalInput.set(snapshot.subtotal !== null ? formatCentsInput(snapshot.subtotal) : '');
+      const initialSubtotal =
+        snapshot.subtotal ??
+        (snapshot.quote_revision === null && this.canManage()
+          ? (targetOrder.fallbackSubtotalCents ?? null)
+          : null);
+      this.subtotalInput.set(initialSubtotal !== null ? formatCentsInput(initialSubtotal) : '');
       this.discountType.set(snapshot.discount_type ?? 'amount');
       this.discountInput.set(
         snapshot.discount_cents > 0 ? String(snapshot.discount_value) : '0',
@@ -948,9 +1024,7 @@ export class PaymentReceiptDialog {
       this.giftDescription.set(snapshot.latest_receipt?.gift_description ?? '');
       this.pickupDate.set(todayBrasiliaDate());
       this.pickupTime.set(nowBrasiliaTime());
-      this.pickupStatus.set(
-        this.order()?.status === 'entregue' ? 'picked_up' : 'picked_up',
-      );
+      this.pickupStatus.set('picked_up');
 
       const currentUserId = this.auth.user()?.id;
       const defaultResponsible =
@@ -959,7 +1033,10 @@ export class PaymentReceiptDialog {
         '';
       this.responsibleUserId.set(defaultResponsible);
 
-      const remaining = snapshot.total === null ? null : Math.max(0, snapshot.total - snapshot.received);
+      const netTotal =
+        snapshot.total ??
+        (initialSubtotal !== null ? Math.max(0, initialSubtotal - snapshot.discount_cents) : null);
+      const remaining = netTotal === null ? null : Math.max(0, netTotal - snapshot.received);
       if (remaining === 0) {
         this.legs.set([]);
       } else {

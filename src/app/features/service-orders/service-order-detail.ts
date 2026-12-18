@@ -33,12 +33,15 @@ import { whatsappUrl } from '../../core/utils/whatsapp';
 import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
 import { DialogAlerts } from '../../shared/alert-stack';
 import { OrderAcceptancesPanel } from '../acceptances/order-acceptances-panel';
-import { OrderPaymentsPanel } from '../payments/order-payments-panel';
 import {
   PaymentReceiptDialog,
   type PaymentReceiptOrderContext,
 } from '../payments/payment-receipt-dialog';
-import type { ConfirmPaymentReceiptResult } from '../../core/services/order-payments';
+import {
+  OrderPayments,
+  type ConfirmPaymentReceiptResult,
+  type OrderPaymentsSnapshot,
+} from '../../core/services/order-payments';
 import { OrderQuotePanel } from '../quotes/order-quote-panel';
 import { OrderStockPanel } from '../stock/order-stock-panel';
 import { OrderWarranty } from '../warranties/order-warranty';
@@ -55,7 +58,6 @@ import { OrderTrackingPanel } from './order-tracking-panel';
     OrderTrackingPanel,
     OrderQuotePanel,
     OrderStockPanel,
-    OrderPaymentsPanel,
     PaymentReceiptDialog,
     OrderAcceptancesPanel,
     WarrantyReturnsPanel,
@@ -262,7 +264,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                   <button
                     type="button"
                     class="detail-action"
-                    (click)="openSection('financeiro', 'order-quote-title')"
+                    (click)="openSection('reparo', 'order-quote-title')"
                   >
                     Ver orçamento
                   </button>
@@ -271,6 +273,26 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             </div>
           </section>
           <div class="detail-actions">
+            @if (canViewPayments() && detail.order.status !== 'cancelada') {
+              <button
+                type="button"
+                class="detail-action primary-action"
+                [disabled]="saving() || !canOpenPaidReceiptFlow()"
+                (click)="openDetailReceiptDialog('payment')"
+              >
+                <i class="bi bi-wallet2" aria-hidden="true"></i> Confirmar recebimento
+              </button>
+            }
+            @if (detail.order.status === 'pago' || detail.order.status === 'entregue') {
+              <button
+                type="button"
+                class="detail-action"
+                [disabled]="saving()"
+                (click)="openDetailReceiptDialog('warranty')"
+              >
+                <i class="bi bi-shield-check" aria-hidden="true"></i> Imprimir garantia
+              </button>
+            }
             <button type="button" class="detail-action" (click)="print()">
               <i class="bi bi-printer" aria-hidden="true"></i> Imprimir comprovante
             </button>
@@ -378,22 +400,6 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             }
           </section>
           @if (auth.activeCompanyId(); as company) {
-            <app-order-stock
-              [company]="company"
-              [order]="detail.order.id"
-              [closed]="orderClosed()"
-              [canReserve]="auth.canReserveStock()"
-              [canReverse]="auth.canManageStock()"
-            />
-          }
-        </section>
-        <section
-          class="detail-section"
-          [hidden]="section() !== 'financeiro'"
-          aria-labelledby="detail-financeiro"
-        >
-          <h2 id="detail-financeiro" tabindex="-1">{{ sectionLabels.financeiro }}</h2>
-          @if (auth.activeCompanyId(); as company) {
             <app-order-quote
               [company]="company"
               [order]="detail.order.id"
@@ -401,16 +407,13 @@ import { OrderTrackingPanel } from './order-tracking-panel';
               [closed]="orderClosed()"
               [editable]="canPublishQuote() && !orderClosed()"
             />
-            @if (canViewPayments()) {
-              <app-order-payments
-                [company]="company"
-                [order]="detail.order.id"
-                [manage]="canManage()"
-                [cancelled]="detail.order.status === 'cancelada'"
-                [orderContext]="detailOrderContext()"
-                (receiptConfirmed)="onDetailReceiptConfirmed($event)"
-              />
-            }
+            <app-order-stock
+              [company]="company"
+              [order]="detail.order.id"
+              [closed]="orderClosed()"
+              [canReserve]="auth.canReserveStock()"
+              [canReverse]="auth.canManageStock()"
+            />
           }
         </section>
         <section
@@ -450,7 +453,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
               [phone]="detail.order.clients?.phone ?? null"
               [editable]="!orderClosed()"
             />
-            @if (detail.order.status === 'entregue') {
+            @if (detail.order.status === 'entregue' || detail.order.status === 'pago') {
               <app-order-warranty
                 [company]="company"
                 [order]="detail.order.id"
@@ -549,6 +552,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
           [open]="paymentReceiptOpen()"
           [canManage]="canManage()"
           [requireSettlement]="true"
+          [initialView]="receiptDialogInitialView()"
           (closed)="paymentReceiptOpen.set(false)"
           (confirmed)="onDetailReceiptConfirmed($event)"
         />
@@ -608,6 +612,7 @@ export class ServiceOrderDetail {
   private readonly location = inject(Location);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly orders = inject(ServiceOrders);
+  private readonly payments = inject(OrderPayments);
   private readonly clients = inject(Clients);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
   private readonly orderId = computed(() => this.params()?.get('id'));
@@ -699,13 +704,13 @@ export class ServiceOrderDetail {
     const order = this.details()?.order;
     return !!order && (this.canManage() || this.role() === 'employee') && (order.status === 'pronta' || order.status === 'pago');
   }
-  private canOpenPaidReceiptFlow(): boolean {
+  canOpenPaidReceiptFlow(): boolean {
     if (this.details()?.order.status === 'cancelada') return false;
     const quotes = this.quotePanel();
     if (!quotes || quotes.loading() || quotes.failed()) return false;
     if (this.latestQuote()?.state === 'pending') return false;
     if (this.role() === 'employee') {
-      const snapshot = this.paymentsPanel()?.snapshot();
+      const snapshot = this.paymentSnapshot();
       return !!snapshot && snapshot.total !== null;
     }
     return true;
@@ -751,34 +756,40 @@ export class ServiceOrderDetail {
   readonly cancelMode = signal(false);
   readonly statusMenuOpen = signal(false);
   readonly paymentReceiptOpen = signal(false);
+  readonly receiptDialogInitialView = signal<'payment' | 'warranty'>('payment');
+  readonly paymentSnapshot = signal<OrderPaymentsSnapshot | null>(null);
+  readonly paymentsLoading = signal(false);
   readonly detailOrderContext = computed<PaymentReceiptOrderContext | null>(() => {
     const order = this.details()?.order;
     if (!order) return null;
+    const itemsSum =
+      order.service_order_items?.reduce(
+        (sum, item) => sum + item.unit_price_cents * item.quantity,
+        0,
+      ) ?? null;
     return {
       id: order.id,
       number: order.number,
       status: order.status,
       deviceModel: order.device_model ?? null,
       clientName: order.clients?.name ?? null,
+      fallbackSubtotalCents: order.total_cents ?? itemsSum,
     };
   });
   readonly sectionLabels = {
     resumo: 'Resumo',
     reparo: 'Reparo',
-    financeiro: 'Financeiro',
     cliente: 'Cliente',
     historico: 'Histórico',
   } as const;
-  readonly sections = ['resumo', 'reparo', 'financeiro', 'cliente', 'historico'] as const;
+  readonly sections = ['resumo', 'reparo', 'cliente', 'historico'] as const;
   readonly section = signal<(typeof this.sections)[number]>('resumo');
-  readonly paymentsPanel = viewChild(OrderPaymentsPanel);
   readonly paymentBalance = computed(() => {
-    const panel = this.paymentsPanel();
-    if (!panel || panel.loading()) return 'Consultando';
-    const snapshot = panel.snapshot();
+    if (this.paymentsLoading()) return 'Consultando';
+    const snapshot = this.paymentSnapshot();
     if (!snapshot) return 'Indisponível';
     if (snapshot.total === null) return 'A definir';
-    return this.formatQuoteMoney(panel.balance());
+    return this.formatQuoteMoney(Math.max(0, snapshot.total - snapshot.received));
   });
   readonly quotePanel = viewChild(OrderQuotePanel);
   readonly latestQuote = computed(() => this.quotePanel()?.quotes()[0]);
@@ -837,7 +848,7 @@ export class ServiceOrderDetail {
       this.form.controls.status.setValue(action.status);
       this.openSection('reparo', 'next-status');
     } else {
-      this.openSection('financeiro', 'order-quote-title');
+      this.openSection('reparo', 'order-quote-title');
     }
   }
 
@@ -853,6 +864,7 @@ export class ServiceOrderDetail {
     if (!order || status === order.status || !this.canSelectWorkflowStatus(status) || this.saving()) return;
     this.statusMenuOpen.set(false);
     if (status === 'pago') {
+      this.receiptDialogInitialView.set('payment');
       this.paymentReceiptOpen.set(true);
       return;
     }
@@ -860,8 +872,15 @@ export class ServiceOrderDetail {
     void this.changeOrderStatus(status, observations);
   }
 
+  openDetailReceiptDialog(mode: 'payment' | 'warranty' = 'payment'): void {
+    if (mode === 'payment' && (!this.canViewPayments() || !this.canOpenPaidReceiptFlow() || this.saving())) {
+      return;
+    }
+    this.receiptDialogInitialView.set(mode);
+    this.paymentReceiptOpen.set(true);
+  }
+
   async onDetailReceiptConfirmed(result: ConfirmPaymentReceiptResult): Promise<void> {
-    this.paymentReceiptOpen.set(false);
     const company = this.auth.activeCompanyId();
     const order = this.details()?.order;
     const text =
@@ -874,7 +893,7 @@ export class ServiceOrderDetail {
           : 'Recebimento registrado.';
     this.feedback.set({ text, tone: 'success' });
     if (company && order) {
-      await Promise.all([this.load(company, order.id), this.paymentsPanel()?.load()]);
+      await this.load(company, order.id);
     }
   }
 
@@ -1174,14 +1193,17 @@ export class ServiceOrderDetail {
   private async load(company: string, order: string): Promise<void> {
     const version = ++this.loadVersion;
     this.loading.set(true);
+    if (this.canViewPayments()) this.paymentsLoading.set(true);
     try {
-      const [details, assignees, intakeMembers] = await Promise.all([
+      const [details, assignees, intakeMembers, paymentSnapshot] = await Promise.all([
         this.orders.details(company, order),
         this.orders.listAssignees(company),
         this.orders.listIntakeMembers(company),
+        this.canViewPayments() ? this.payments.read(company, order).catch(() => null) : Promise.resolve(null),
       ]);
       if (version !== this.loadVersion) return;
       this.details.set(details);
+      this.paymentSnapshot.set(paymentSnapshot);
       this.intakeMembers.set(intakeMembers);
       this.unlockCredential.set(null);
       this.unlockNotFound.set(false);
@@ -1198,7 +1220,10 @@ export class ServiceOrderDetail {
       this.details.set(null);
       this.report(null, 'Não foi possível carregar a ordem de serviço.');
     } finally {
-      if (version === this.loadVersion) this.loading.set(false);
+      if (version === this.loadVersion) {
+        this.loading.set(false);
+        this.paymentsLoading.set(false);
+      }
     }
   }
 }

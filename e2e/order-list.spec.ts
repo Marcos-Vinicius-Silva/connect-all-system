@@ -10,6 +10,7 @@ const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
 let updatedClientPayload: Record<string, unknown> | null = null;
 let confirmedReceiptPayload: Record<string, unknown> | null = null;
+let savedChecklistPayload: Record<string, unknown> | null = null;
 let clientCreatorId = userId;
 let paymentSnapshot: Record<string, unknown> = {
   subtotal: 7000,
@@ -66,6 +67,7 @@ test.describe('Lista de ordens responsiva', () => {
     createdOrderPayload = null;
     updatedClientPayload = null;
     confirmedReceiptPayload = null;
+    savedChecklistPayload = null;
     clientCreatorId = userId;
     paymentSnapshot = {
       subtotal: 7000,
@@ -176,6 +178,56 @@ test.describe('Lista de ordens responsiva', () => {
         });
       } else if (url.includes('/rpc/read_order_quotes')) {
         await route.fulfill({ json: quoteRows, headers });
+      } else if (url.includes('/rpc/read_order_warranty_flow_context')) {
+        const body = request.postDataJSON() as { order_ref?: string; target_category?: string };
+        const matched = orders.find((item) => item.id === body.order_ref) ?? orders[2];
+        await route.fulfill({
+          json: {
+            company_name: 'Unidade de teste',
+            order: {
+              id: matched.id,
+              number: matched.number,
+              status: 'pago',
+              device_model: matched.device_model,
+              problem_description: matched.problem_description,
+              final_report: null,
+              received_accessories: null,
+              created_at: matched.created_at,
+              picked_up_at: null,
+              client_name: matched.clients.name,
+              client_phone: '11999998888',
+              client_document: null,
+              items: [{ id: serviceId, item_type: 'service', description: 'Troca de tela', quantity: 1, unit_price_cents: 7000 }],
+            },
+            payment: {
+              subtotal: Number(paymentSnapshot['subtotal'] ?? 7000),
+              discount_cents: Number(paymentSnapshot['discount_cents'] ?? 0),
+              total: Number(paymentSnapshot['total'] ?? 7000),
+              received: Number(paymentSnapshot['received'] ?? 7000),
+              gift_description: null,
+              responsible_name: 'Responsável Teste',
+            },
+            category_items: [],
+            exit_checklist: null,
+            photos: [],
+            warranty: null,
+            tracking: null,
+          },
+          headers,
+        });
+      } else if (url.includes('/rpc/add_company_exit_checklist_item')) {
+        const body = request.postDataJSON() as { target_category: string; item_label: string };
+        await route.fulfill({
+          json: { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', category: body.target_category, label: body.item_label },
+          headers,
+        });
+      } else if (url.includes('/rpc/save_order_exit_checklist')) {
+        savedChecklistPayload = request.postDataJSON() as Record<string, unknown>;
+        await route.fulfill({ json: null, headers });
+      } else if (url.includes('/rpc/save_order_warranty')) {
+        await route.fulfill({ json: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', headers });
+      } else if (url.includes('/rpc/save_order_tracking')) {
+        await route.fulfill({ json: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', headers });
       } else if (url.includes('/rpc/read_service_order_activity')) {
         await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/list_order_acceptances')) {
@@ -500,6 +552,15 @@ test.describe('Lista de ordens responsiva', () => {
       target_require_settlement: true,
       target_payments: [expect.objectContaining({ method: 'pix', cents: 6300 })],
     });
+
+    const warrantyDialog = page.getByRole('dialog', { name: 'Imprimir Garantia' });
+    await expect(warrantyDialog.getByRole('heading', { name: 'Realizar checklist de saída' })).toBeVisible();
+    await warrantyDialog.getByRole('button', { name: 'Pular' }).click();
+    await expect(warrantyDialog.getByRole('button', { name: /Padrão A4/ })).toBeVisible();
+    await expect(warrantyDialog.getByRole('button', { name: /Recibo Térmico/ })).toBeVisible();
+    await warrantyDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(warrantyDialog).toBeHidden();
+
     await expect(paidOrder.getByText('Pago', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Filtros' }).click();
@@ -508,10 +569,11 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.order-item')).toContainText('Pago');
   });
 
-  test('usa o mesmo fluxo de Confirmar recebimento no detalhe da OS e conclui como Entregue quando já retirou', async ({ page }) => {
+  test('usa o mesmo fluxo de Confirmar recebimento no detalhe da OS sem aba Financeiro e avança pelo checklist de saída, garantia e WhatsApp', async ({ page }) => {
     await page.goto(`/ordens/${orders[2].id}`);
-    await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
+    await expect(page.getByRole('button', { name: 'Financeiro', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Alterar status da OS' }).click();
+    await page.getByRole('menu', { name: 'Status da ordem de serviço' }).getByRole('menuitemradio', { name: 'Pago' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Confirmar recebimento' });
     await expect(dialog).toBeVisible();
@@ -529,9 +591,33 @@ test.describe('Lista de ordens responsiva', () => {
     expect(confirmedReceiptPayload).toMatchObject({
       target_pass_fee_to_client: true,
       target_pickup_status: 'picked_up',
-      target_require_settlement: false,
+      target_require_settlement: true,
       target_payments: [expect.objectContaining({ method: 'pix', cents: 7000, fee_percent: 5 })],
     });
+
+    const warrantyDialog = page.getByRole('dialog', { name: 'Imprimir Garantia' });
+    await expect(warrantyDialog.getByRole('heading', { name: 'Realizar checklist de saída' })).toBeVisible();
+    await warrantyDialog.getByLabel('Adicionar item nesta categoria').fill('Cliente conferiu alto-falante');
+    await warrantyDialog.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(warrantyDialog).toContainText('8');
+
+    const saveChecklistReq = page.waitForRequest((req) =>
+      req.url().includes('/rpc/save_order_exit_checklist'),
+    );
+    await warrantyDialog.getByRole('button', { name: 'Continuar para garantia' }).click();
+    await saveChecklistReq;
+    expect(savedChecklistPayload).toMatchObject({
+      target_category: 'Celular',
+    });
+
+    await expect(warrantyDialog.getByRole('button', { name: /Padrão A4/ })).toBeVisible();
+    await expect(warrantyDialog.getByRole('button', { name: /Recibo Térmico/ })).toBeVisible();
+    await warrantyDialog.getByRole('button', { name: /Enviar pelo WhatsApp/ }).click();
+
+    const waDialog = page.getByRole('dialog', { name: 'Enviar via WhatsApp' });
+    await expect(waDialog.getByRole('button', { name: /Gerar Link de Acompanhamento/ })).toBeVisible();
+    await expect(waDialog.getByRole('button', { name: /Gerar PDF da OS/ })).toBeVisible();
+    await expect(waDialog).toContainText('Pagamento confirmado! Obrigado pela confiança.');
   });
 
   test('mantém o seletor alinhado à unidade ativa e sincroniza outra aba', async ({ page }) => {

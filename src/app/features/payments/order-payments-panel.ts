@@ -249,7 +249,6 @@ export class OrderPaymentsPanel {
   }
 
   async onReceiptConfirmed(result: ConfirmPaymentReceiptResult): Promise<void> {
-    this.receiptOpen.set(false);
     const text =
       result.status === 'entregue'
         ? result.consumed_reservations > 0
