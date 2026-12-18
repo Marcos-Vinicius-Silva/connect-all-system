@@ -9,8 +9,10 @@
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
-  border: 1px solid var(--border, currentColor);
-  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .assignment-form {
@@ -124,23 +126,6 @@ time,
   font-weight: 750;
   white-space: nowrap;
 }
-
-.detail-status-picker .status-action[data-status='aberta'],
-.detail-status-picker .status-action[data-status='em_diagnostico'] {
-  --order-status-color: #2563eb;
-}
-
-.detail-status-picker .status-action[data-status='aguardando_peca'],
-.detail-status-picker .status-action[data-status='aguardando_aprovacao'] {
-  --order-status-color: #d97706;
-}
-
-.detail-status-picker .status-action[data-status='em_reparo'] { --order-status-color: #7c3aed; }
-.detail-status-picker .status-action[data-status='pronta'] { --order-status-color: #059669; }
-.detail-status-picker .status-action[data-status='pago'] { --order-status-color: #0f766e; }
-.detail-status-picker .status-action[data-status='interrompido'] { --order-status-color: #64748b; }
-.detail-status-picker .status-action[data-status='entregue'] { --order-status-color: #15803d; }
-.detail-status-picker .status-action[data-status='cancelada'] { --order-status-color: #dc2626; }
 
 .detail-status-picker .status-action-label {
   overflow: hidden;

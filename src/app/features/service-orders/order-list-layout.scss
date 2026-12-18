@@ -439,7 +439,7 @@
 .status-chip[data-status='em_diagnostico'],
 .order-item[data-status='em_diagnostico'],
 .status-action[data-status='em_diagnostico'] {
-  --order-status-color: #2563eb;
+  --order-status-color: var(--status-analysis);
 }
 
 .order-item[data-status='aguardando_peca'],
@@ -447,42 +447,42 @@
 .status-chip[data-status='aguardando_peca'],
 .order-item[data-status='aguardando_aprovacao'],
 .status-action[data-status='aguardando_aprovacao'] {
-  --order-status-color: #d97706;
+  --order-status-color: var(--status-parts);
 }
 
 .order-item[data-status='em_reparo'],
 .status-chip[data-status='em_reparo'],
 .status-action[data-status='em_reparo'] {
-  --order-status-color: #7c3aed;
+  --order-status-color: var(--status-repair);
 }
 
 .order-item[data-status='pronta'],
 .status-chip[data-status='pronta'],
 .status-action[data-status='pronta'] {
-  --order-status-color: #059669;
+  --order-status-color: var(--status-ready);
 }
 
 .order-item[data-status='pago'],
 .status-chip[data-status='pago'],
 .status-action[data-status='pago'] {
-  --order-status-color: #0f766e;
+  --order-status-color: var(--status-paid);
 }
 
 .order-item[data-status='interrompido'],
 .status-chip[data-status='interrompido'],
 .status-action[data-status='interrompido'] {
-  --order-status-color: #64748b;
+  --order-status-color: var(--status-paused);
 }
 
 .order-item[data-status='entregue'],
 .status-chip[data-status='entregue'],
 .status-action[data-status='entregue'] {
-  --order-status-color: #15803d;
+  --order-status-color: var(--status-delivered);
 }
 
 .order-item[data-status='cancelada'],
 .status-action[data-status='cancelada'] {
-  --order-status-color: #dc2626;
+  --order-status-color: var(--status-cancelled);
 }
 
 .status-action[data-status] {

@@ -1,0 +1,210 @@
+/* Connect Precision — Shared Design System Primitives */
+
+.tabular-nums,
+.order-number,
+.order-total,
+.summary-card strong,
+.metric p,
+.status-chip-count,
+.queue-count,
+.filter-count,
+.total-display,
+.totals-summary strong,
+.wf-counter strong,
+input[type='number'],
+input[type='date'],
+input[type='time'],
+input[type='tel'],
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+.card,
+.ui-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.ui-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.25rem 0 1rem;
+}
+
+.ui-page-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+}
+
+.ui-page-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 0.85rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+
+.ui-eyebrow {
+  margin: 0 0 0.15rem;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+  }
+
+  &:disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+  }
+}
+
+.ui-btn-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: transparent;
+  }
+}
+
+.ui-btn-money {
+  border-color: transparent;
+  background: var(--money);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: var(--money-hover);
+    border-color: transparent;
+  }
+}
+
+.ui-btn-danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.ui-badge-success {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.ui-badge-warning {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.ui-badge-danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.ui-badge-info {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+[data-status='aberta'],
+[data-status='em_diagnostico'] {
+  --order-status-color: var(--status-analysis);
+}
+
+[data-status='aguardando_peca'],
+[data-status='aguardando_aprovacao'] {
+  --order-status-color: var(--status-parts);
+}
+
+[data-status='em_reparo'] {
+  --order-status-color: var(--status-repair);
+}
+
+[data-status='pronta'] {
+  --order-status-color: var(--status-ready);
+}
+
+[data-status='pago'] {
+  --order-status-color: var(--status-paid);
+}
+
+[data-status='interrompido'] {
+  --order-status-color: var(--status-paused);
+}
+
+[data-status='entregue'] {
+  --order-status-color: var(--status-delivered);
+}
+
+[data-status='cancelada'] {
+  --order-status-color: var(--status-cancelled);
+}
+
+:is(input, select, textarea):not([type='checkbox']):not([type='radio']):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}

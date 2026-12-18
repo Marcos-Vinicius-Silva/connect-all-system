@@ -1,5 +1,13 @@
 # Progresso
 
+## Design System Connect Precision — Etapa 1 (Fundação, Tokens e Primitivos)
+
+Implementada a Etapa 1 do Design System aprovado (`Connect Precision — Cobalt & Cyan`):
+
+- `src/styles/_tokens.scss`: substituída a paleta roxa/lavanda pela identidade oficial alinhada ao `brand-logo.svg` (Azul Cobalto `#175CD3` / `#60A5FA`, Ciano Técnico `#06AED4` / `#22D3EE`, superfícies neutras Slate `#F4F6FA` / `#0B1120`, verde financeiro exclusivo `--money` `#0D7A4F` / `#34D399`), além de tokens semânticos (`success`, `warning`, `danger`, `info`) e tokens canônicos dos 8 status da OS para tema claro e escuro.
+- `src/styles/_primitives.scss` e `src/styles.scss`: criados primitivos reutilizáveis (`.ui-card`, `.ui-page-header`, `.ui-btn`, `.ui-badge`), mapeamento global `[data-status]` para `--order-status-color`, anel de foco padronizado e `font-variant-numeric: tabular-nums` em números de OS, valores monetários, contadores, datas e indicadores.
+- Corrigida a superfície dos cartões em `service-order-detail.scss` e atualizados `alert-banner.scss`, `index.html` e `manifest.webmanifest` (`theme-color: #0f172a`).
+
 ## Sequência pós-pagamento: Checklist de saída, Imprimir Garantia e Enviar via WhatsApp (Fases 2 e 3)
 
 Concluída a sequência pós-pagamento integrada ao modal **Confirmar recebimento** (e acessível pelo atalho **Imprimir garantia** nos detalhes de OS pagas ou entregues):

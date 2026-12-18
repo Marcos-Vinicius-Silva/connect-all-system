@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## Design System Connect Precision — Etapa 1 (Tokens e Primitivos)
+
+- Atualizada a paleta global em `src/styles/_tokens.scss` para **Precision Cobalt & Cyan**, alinhada ao logotipo oficial, com suporte completo a Light e Dark mode, tokens semânticos e cores canônicas dos 8 status da OS.
+- Adicionado `src/styles/_primitives.scss` com componentes base (`.ui-card`, `.ui-page-header`, `.ui-btn`, `.ui-badge`), foco acessível, mapeamento global `[data-status]` e números tabulares (`tabular-nums`) para valores monetários, códigos de OS e indicadores.
+- Corrigidas superfícies transparentes de `.card` no detalhe da OS e padronizados banners de alerta e `theme-color` (`#0f172a`).
+
 ## Sequência pós-pagamento de garantia (Checklist de saída, Impressão A4/Térmica e WhatsApp)
 
 - Adicionado o componente `WarrantyPostPaymentFlow` integrado ao modal **Confirmar recebimento**, abrindo automaticamente após quitar a OS (e disponível em **Imprimir garantia** nos detalhes de OS pagas/entregues).

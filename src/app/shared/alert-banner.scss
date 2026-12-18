@@ -7,27 +7,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-inline-start: 0.75rem;
-  border-radius: 0.4rem;
-  background: #be2941;
+  padding-inline-start: 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: var(--radius-sm);
+  background: var(--danger-solid);
+  box-shadow: var(--shadow-md);
   color: #fff;
-  font-size: 0.9375rem;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
 .banner[data-tone='success'] {
-  background: #147653;
+  background: var(--success-solid);
 }
 
 .banner[data-tone='warning'] {
-  background: #a34a19;
+  background: var(--warning-solid);
 }
 
 .banner[data-tone='info'] {
-  background: #3452c8;
+  background: var(--info-solid);
 }
 
 .banner[data-tone='neutral'] {
-  background: #26272d;
+  background: var(--surface-nav);
 }
 
 .message {
@@ -35,7 +38,7 @@
   align-items: baseline;
   gap: 0.6rem;
   min-width: 0;
-  padding-block: 0.5rem;
+  padding-block: 0.55rem;
   overflow-wrap: anywhere;
 }
 
@@ -53,7 +56,7 @@ button {
 }
 
 button:hover {
-  background: rgb(0 0 0 / 15%);
+  background: rgb(0 0 0 / 16%);
 }
 
 button:focus-visible {

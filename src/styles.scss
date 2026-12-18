@@ -1,4 +1,5 @@
 @use 'styles/tokens';
+@use 'styles/primitives';
 @use './app/features/service-orders/order-list-layout';
 @use 'bootstrap-icons/font/bootstrap-icons.css';
 
@@ -11,12 +12,9 @@ body {
   margin: 0;
   background: var(--app-glow);
   color: var(--text);
-  font:
-    1rem/1.5 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    system-ui,
-    sans-serif;
+  font: 0.96875rem/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 button,
 input,
@@ -74,7 +72,7 @@ button:not(:disabled) {
 .orders-page { padding: 1rem; }
 .orders-page .page-heading { justify-content: flex-start; align-items: center; border: 0; padding: 0.25rem 0 1rem; background: transparent; color: var(--text); }
 .heading-copy { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.heading-icon { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 0.9rem; color: var(--on-accent); background: var(--accent); box-shadow: 0 0.5rem 1.1rem color-mix(in srgb, var(--accent) 22%, transparent); font-size: 1.4rem; }
+.heading-icon { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 0.9rem; color: #fff; background: var(--brand-gradient); box-shadow: 0 0.5rem 1.1rem color-mix(in srgb, var(--accent) 24%, transparent); font-size: 1.35rem; }
 .orders-page .page-heading .eyebrow { color: var(--accent); }
 .orders-page .page-heading h1 { margin: 0; font-size: clamp(1.35rem, 5vw, 2rem); line-height: 1.2; }
 .heading-description { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.875rem; }

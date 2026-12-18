@@ -1,56 +1,181 @@
 :root {
+  color-scheme: light;
+
+  --font-sans:
+    'Inter', 'Plus Jakarta Sans', 'Segoe UI Variable', 'Segoe UI', -apple-system,
+    BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Brand — Connect Precision (Cobalt & Tech Cyan) */
+  --brand-ink: #0b1120;
+  --brand-slate: #163366;
+  --brand-mark: #1765ff;
+  --brand-cyan: #06aed4;
+  --brand-gradient: linear-gradient(135deg, #1765ff 0%, #06aed4 100%);
+
+  /* Surfaces & Canvas */
+  --background: #f4f6fa;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-elevated: #ffffff;
+  --surface-nav: #0f172a;
+  --surface-nav-border: #1e293b;
+  --surface-nav-hover: #1e293b;
+  --metallic: var(--background);
+  --control-track: #e8eef6;
+
   --page-banner:
-    radial-gradient(ellipse at top right, #c7deff, transparent 64%),
-    linear-gradient(125deg, #f8f4ff, #e9ddff);
-  --app-glow: radial-gradient(ellipse at top right, #d7e5ff 0%, transparent 52%), var(--background);
+    radial-gradient(ellipse at top right, rgb(6 174 212 / 0.12), transparent 62%),
+    linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  --app-glow:
+    radial-gradient(ellipse at top right, rgb(23 101 255 / 0.06) 0%, transparent 48%),
+    var(--background);
+
+  /* Text & Borders */
+  --text: #0f172a;
+  --muted: #475569;
   --banner-text: var(--text);
   --banner-muted: var(--muted);
-  --control-track: #e8e3f7;
-  color-scheme: light;
-  --background: #f2f3fc;
-  --surface: #fff;
-  --metallic: var(--background);
-  --text: #211d3c;
-  --muted: #5c5674;
-  --border: #dcd8ed;
-  --accent: #5142cf;
-  --accent-hover: #3c2eb3;
-  --accent-soft: #eee9ff;
-  --on-accent: #fff;
-  --status-waiting-bg: #ffecd8;
-  --status-waiting-text: #823a12;
-  --status-ready-bg: #e8efe9;
-  --status-ready-text: #294635;
-  --brand-ink: #101114;
-  --brand-slate: #453897;
-  --brand-mark: #5142cf;
-  --radius-sm: 0.625rem;
-  --radius: 1.125rem;
-  --shadow: 0 1px 3px #3b2e741c;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Primary Action (Cobalt) & Financial Action (Emerald) */
+  --accent: #175cd3;
+  --accent-hover: #1849a9;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+  --on-accent: #ffffff;
+
+  --money: #0d7a4f;
+  --money-hover: #0a6440;
+  --money-soft: #ecfdf5;
+  --money-border: #a7f3d0;
+
+  /* Semantic Feedback */
+  --success-solid: #0d7a4f;
+  --success-bg: #ecfdf5;
+  --success-border: #bbf7d0;
+  --success-text: #14532d;
+
+  --warning-solid: #b45309;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --warning-text: #92400e;
+
+  --danger-solid: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-text: #991b1b;
+
+  --info-solid: #175cd3;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+  --info-text: #1e3a8a;
+
+  --status-waiting-bg: var(--warning-bg);
+  --status-waiting-text: var(--warning-text);
+  --status-ready-bg: var(--success-bg);
+  --status-ready-text: var(--success-text);
+
+  /* Canonical OS Status Palette */
+  --status-analysis: #2563eb;
+  --status-parts: #d97706;
+  --status-repair: #7c3aed;
+  --status-ready: #059669;
+  --status-paid: #0f766e;
+  --status-paused: #64748b;
+  --status-delivered: #15803d;
+  --status-cancelled: #dc2626;
+
+  /* Geometry, Shadows & Focus */
+  --radius-xs: 0.5rem;
+  --radius-sm: 0.75rem;
+  --radius: 1rem;
+  --radius-lg: 1.25rem;
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 10px 28px -6px rgb(15 23 42 / 0.12), 0 4px 10px -4px rgb(15 23 42 / 0.06);
+  --focus-ring: 0 0 0 3px rgb(23 92 211 / 0.2);
 }
+
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page-banner:
-    radial-gradient(ellipse at top right, #3e407c, transparent 65%),
-    linear-gradient(125deg, #261b43, #36235a);
-  --app-glow: radial-gradient(ellipse at top right, #241b44 0%, transparent 50%), var(--background);
-  --control-track: #302642;
-  --background: #141020;
-  --surface: #201a33;
+
+  --brand-ink: #070b14;
+  --brand-slate: #172554;
+  --brand-mark: #3b82f6;
+  --brand-cyan: #22d3ee;
+
+  --background: #0b1120;
+  --surface: #111827;
+  --surface-subtle: #1e293b;
+  --surface-elevated: #172033;
+  --surface-nav: #070b14;
+  --surface-nav-border: #1e293b;
+  --surface-nav-hover: #1e293b;
   --metallic: var(--background);
-  --text: #f1f3f5;
-  --muted: #b8c0c7;
-  --border: #483e61;
-  --accent: #c0adff;
-  --accent-hover: #fff;
-  --accent-soft: #382b58;
-  --on-accent: #101114;
-  --status-waiting-bg: #3a3428;
-  --status-waiting-text: #ebd8ad;
-  --status-ready-bg: #29382f;
-  --status-ready-text: #cae4d1;
-  --brand-ink: #101113;
-  --brand-slate: #423582;
-  --brand-mark: #5142cf;
-  --shadow: 0 1px 4px #0006;
+  --control-track: #1e293b;
+
+  --page-banner:
+    radial-gradient(ellipse at top right, rgb(34 211 238 / 0.12), transparent 62%),
+    linear-gradient(135deg, #111827 0%, #172554 100%);
+  --app-glow:
+    radial-gradient(ellipse at top right, rgb(37 99 235 / 0.12) 0%, transparent 50%),
+    var(--background);
+
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #263248;
+  --border-strong: #334155;
+
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: #172554;
+  --accent-border: #1e3a8a;
+  --on-accent: #081120;
+
+  --money: #34d399;
+  --money-hover: #6ee7b7;
+  --money-soft: rgb(16 185 129 / 0.16);
+  --money-border: rgb(52 211 153 / 0.35);
+
+  --success-solid: #15803d;
+  --success-bg: rgb(22 163 74 / 0.18);
+  --success-border: rgb(74 222 128 / 0.32);
+  --success-text: #86efac;
+
+  --warning-solid: #b45309;
+  --warning-bg: rgb(217 119 6 / 0.18);
+  --warning-border: rgb(251 191 36 / 0.32);
+  --warning-text: #fcd34d;
+
+  --danger-solid: #b91c1c;
+  --danger-bg: rgb(220 38 38 / 0.18);
+  --danger-border: rgb(248 113 113 / 0.32);
+  --danger-text: #fca5a5;
+
+  --info-solid: #1d4ed8;
+  --info-bg: rgb(37 99 235 / 0.2);
+  --info-border: rgb(96 165 250 / 0.35);
+  --info-text: #bfdbfe;
+
+  --status-waiting-bg: var(--warning-bg);
+  --status-waiting-text: var(--warning-text);
+  --status-ready-bg: var(--success-bg);
+  --status-ready-text: var(--success-text);
+
+  --status-analysis: #60a5fa;
+  --status-parts: #fbbf24;
+  --status-repair: #c084fc;
+  --status-ready: #34d399;
+  --status-paid: #2dd4bf;
+  --status-paused: #94a3b8;
+  --status-delivered: #4ade80;
+  --status-cancelled: #f87171;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow: 0 1px 4px rgb(0 0 0 / 0.38);
+  --shadow-md: 0 14px 32px -6px rgb(0 0 0 / 0.55);
+  --focus-ring: 0 0 0 3px rgb(96 165 250 / 0.28);
 }
