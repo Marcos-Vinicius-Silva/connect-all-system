@@ -1,4 +1,4 @@
-.device-security-step .step-intro { text-align: center; }
+﻿.device-security-step .step-intro { text-align: center; }
 .device-security-step .security-card { display: grid; gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .security-type-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); text-transform: capitalize; }
 .security-type-row > strong { color: var(--muted); }
@@ -87,54 +87,66 @@
   font-size: 0.8rem;
 }
 
-.orders-page.orders-page .orders-list > .view-options[aria-label='Fila de atendimento'] {
-  width: auto;
-  max-width: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.2rem;
-  margin: 0 0.75rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--control-track);
-}
-
-.orders-page.orders-page .orders-list > .view-options[aria-label='Fila de atendimento'] button {
+.status-quick-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   min-width: 0;
-  min-height: 2.75rem;
-  padding-inline: 0.4rem;
-  border: 0;
-  border-radius: 0.8rem;
-  color: var(--muted);
-  background: transparent;
-  font-size: 0.82rem;
-  font-weight: 650;
-  white-space: nowrap;
+  margin: 0 0.75rem;
+  padding-bottom: 0.15rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.orders-page.orders-page
-  .orders-list
-  > .view-options[aria-label='Fila de atendimento']
-  .queue-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding-inline: 0.2rem;
+.status-quick-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.status-chip {
+  --order-status-color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.35rem;
+  min-height: 2.3rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
   background: var(--surface);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.orders-page.orders-page
-  .orders-list
-  > .view-options[aria-label='Fila de atendimento']
-  button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+.status-chip[data-status] i {
+  color: var(--order-status-color);
+}
+
+.status-chip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--order-status-color) 55%, var(--border));
+  color: var(--order-status-color);
+  background: color-mix(in srgb, var(--order-status-color) 12%, var(--surface));
+}
+
+.status-chip-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--control-track);
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.status-chip[aria-pressed='true'] .status-chip-count {
+  color: var(--surface);
+  background: var(--order-status-color);
 }
 
 .orders-search-row {
@@ -424,6 +436,7 @@
 
 .order-item[data-status='aberta'],
 .status-action[data-status='aberta'],
+.status-chip[data-status='em_diagnostico'],
 .order-item[data-status='em_diagnostico'],
 .status-action[data-status='em_diagnostico'] {
   --order-status-color: #2563eb;
@@ -431,32 +444,38 @@
 
 .order-item[data-status='aguardando_peca'],
 .status-action[data-status='aguardando_peca'],
+.status-chip[data-status='aguardando_peca'],
 .order-item[data-status='aguardando_aprovacao'],
 .status-action[data-status='aguardando_aprovacao'] {
   --order-status-color: #d97706;
 }
 
 .order-item[data-status='em_reparo'],
+.status-chip[data-status='em_reparo'],
 .status-action[data-status='em_reparo'] {
   --order-status-color: #7c3aed;
 }
 
 .order-item[data-status='pronta'],
+.status-chip[data-status='pronta'],
 .status-action[data-status='pronta'] {
   --order-status-color: #059669;
 }
 
 .order-item[data-status='pago'],
+.status-chip[data-status='pago'],
 .status-action[data-status='pago'] {
   --order-status-color: #0f766e;
 }
 
 .order-item[data-status='interrompido'],
+.status-chip[data-status='interrompido'],
 .status-action[data-status='interrompido'] {
   --order-status-color: #64748b;
 }
 
 .order-item[data-status='entregue'],
+.status-chip[data-status='entregue'],
 .status-action[data-status='entregue'] {
   --order-status-color: #15803d;
 }
@@ -654,10 +673,6 @@
   .orders-search-row {
     grid-template-columns: minmax(0, 1fr) 3.5rem;
   }
-
-  .orders-page.orders-page .orders-list > .view-options[aria-label='Fila de atendimento'] button {
-    font-size: 0.9rem;
-  }
 }
 
 @media (min-width: 52rem) {
@@ -695,10 +710,6 @@
 
   .order-filter-panel {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .orders-page.orders-page .orders-list > .view-options[aria-label='Fila de atendimento'] {
-    max-width: 32rem;
   }
 
   .orders-list > .order-items .order-item {

@@ -170,6 +170,7 @@ interface ServiceOrderRow extends OrderAssignment {
   received_accessories?: string | null;
   intake_checks?: IntakeChecks;
   created_at: string;
+  picked_up_at?: string | null;
   created_by?: string;
   received_by?: string | null;
   service_order_items?: ServiceOrderItem[];
@@ -192,6 +193,7 @@ export interface ServiceOrder extends OrderAssignment {
   received_accessories?: string | null;
   intake_checks?: IntakeChecks;
   created_at: string;
+  picked_up_at?: string | null;
   created_by?: string;
   received_by?: string | null;
   service_order_items?: ServiceOrderItem[];

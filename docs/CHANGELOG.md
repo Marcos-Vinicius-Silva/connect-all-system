@@ -1,5 +1,18 @@
 # Histórico de alterações
 
+## Filtro rápido por status na lista de OS
+
+- Substituídas as abas superiores `Todas / Em andamento / Lixeira` pela barra de chips de filtro rápido por status com contadores e cores consistentes.
+- Mantido o filtro de filas (incluindo `Em andamento` e `Lixeira`) no painel `Filtros`, sincronizado com o contador de filtros ativos e com a paginação.
+
+## Fluxo unificado de recebimento e status Pago (Fase 1)
+
+- Documentada a regra unificada das 3 fases em `docs/proposals/PROPOSTA_FLUXO_PAGAMENTO_PAGO.md` e atualizada em `docs/BUSINESS_RULES.md`.
+- Criado o modal unificado **Confirmar recebimento** (`PaymentReceiptDialog`) com subtotal, desconto em `R$` ou `%` (atalhos `5%`, `10%`, `20%`, `30%`, restrito a proprietário/administrador), data, múltiplas formas de pagamento, taxa percentual com repasse opcional ao cliente, responsável pela etapa, brinde opcional e retirada do aparelho.
+- Integrado o mesmo fluxo ao selecionar o status **Pago** na listagem e no detalhe da OS, na aba Financeiro (`OrderPaymentsPanel`) e nas ações rápidas da listagem.
+- Criada a migration `202612170002_unified_payment_receipt_flow.sql` com `order_payment_discounts`, `order_payment_receipts`, colunas de taxa/valor cobrado em `order_payments`, `picked_up_at` em `service_orders` e o RPC idempotente `confirm_order_payment_receipt` (com baixa automática das peças reservadas quando marcado *Já retirou*).
+- Adicionados testes unitários em `payment-receipt.spec.ts` e cenários Playwright desktop/mobile para recebimento pelo status **Pago** e pelo detalhe da OS.
+
 ## Valor da OS no cartão
 
 - O cartão da lista e o quadro por status exibem o total da OS no canto superior direito, em reais.

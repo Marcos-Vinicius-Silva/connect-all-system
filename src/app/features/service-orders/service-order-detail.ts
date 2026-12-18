@@ -34,6 +34,11 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
 import { DialogAlerts } from '../../shared/alert-stack';
 import { OrderAcceptancesPanel } from '../acceptances/order-acceptances-panel';
 import { OrderPaymentsPanel } from '../payments/order-payments-panel';
+import {
+  PaymentReceiptDialog,
+  type PaymentReceiptOrderContext,
+} from '../payments/payment-receipt-dialog';
+import type { ConfirmPaymentReceiptResult } from '../../core/services/order-payments';
 import { OrderQuotePanel } from '../quotes/order-quote-panel';
 import { OrderStockPanel } from '../stock/order-stock-panel';
 import { OrderWarranty } from '../warranties/order-warranty';
@@ -51,6 +56,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
     OrderQuotePanel,
     OrderStockPanel,
     OrderPaymentsPanel,
+    PaymentReceiptDialog,
     OrderAcceptancesPanel,
     WarrantyReturnsPanel,
   ],
@@ -123,7 +129,7 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                             [class.status-menu-current]="status === detail.order.status"
                             [attr.aria-checked]="status === detail.order.status"
                             [disabled]="status === detail.order.status || saving() || !canSelectWorkflowStatus(status)"
-                            [attr.title]="status === 'pago' && !canSelectWorkflowStatus(status) ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.' : !canSelectWorkflowStatus(status) ? 'Seu perfil não pode alterar para este status.' : null"
+                            [attr.title]="status === 'pago' && !canSelectWorkflowStatus(status) ? paidStatusDisabledReason() : !canSelectWorkflowStatus(status) ? 'Seu perfil não pode alterar para este status.' : null"
                             (click)="selectDetailStatus(status)"
                           >
                             <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
@@ -401,6 +407,8 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                 [order]="detail.order.id"
                 [manage]="canManage()"
                 [cancelled]="detail.order.status === 'cancelada'"
+                [orderContext]="detailOrderContext()"
+                (receiptConfirmed)="onDetailReceiptConfirmed($event)"
               />
             }
           }
@@ -534,6 +542,17 @@ import { OrderTrackingPanel } from './order-tracking-panel';
           </form>
         }
       </dialog>
+      @if (auth.activeCompanyId(); as company) {
+        <app-payment-receipt-dialog
+          [company]="company"
+          [order]="detailOrderContext()"
+          [open]="paymentReceiptOpen()"
+          [canManage]="canManage()"
+          [requireSettlement]="true"
+          (closed)="paymentReceiptOpen.set(false)"
+          (confirmed)="onDetailReceiptConfirmed($event)"
+        />
+      }
     }
     @if (details(); as detail) {
       <article class="service-order-label" aria-label="Etiqueta de bancada">
@@ -654,9 +673,23 @@ export class ServiceOrderDetail {
   canSelectWorkflowStatus(status: string): boolean {
     if (!this.workflowStatuses.includes(status as ServiceOrderWorkflowStatus)) return false;
     const role = this.role();
-    if (role === 'owner' || role === 'admin') return status !== 'pago' || this.paymentIsSettled();
+    if (role === 'owner' || role === 'admin') {
+      return status !== 'pago' || this.canOpenPaidReceiptFlow();
+    }
     if (role === 'manager') return status !== 'pago';
-    return role === 'employee' && status === 'pago' && this.paymentIsSettled();
+    return role === 'employee' && status === 'pago' && this.canOpenPaidReceiptFlow();
+  }
+  paidStatusDisabledReason(): string {
+    if (this.details()?.order.status === 'cancelada') {
+      return 'Reabra a OS antes de registrar recebimentos ou marcar como paga.';
+    }
+    if (this.latestQuote()?.state === 'pending') {
+      return 'Responda ou encerre o orçamento pendente antes de marcar a OS como paga.';
+    }
+    if (this.role() === 'employee') {
+      return 'Aguarde proprietário ou administrador definir o total da OS.';
+    }
+    return 'Aguarde o carregamento do orçamento para confirmar o recebimento.';
   }
   canCancelOrder(): boolean {
     const status = this.details()?.order.status;
@@ -666,12 +699,16 @@ export class ServiceOrderDetail {
     const order = this.details()?.order;
     return !!order && (this.canManage() || this.role() === 'employee') && (order.status === 'pronta' || order.status === 'pago');
   }
-  private paymentIsSettled(): boolean {
-    const panel = this.paymentsPanel();
-    const snapshot = panel?.snapshot();
+  private canOpenPaidReceiptFlow(): boolean {
+    if (this.details()?.order.status === 'cancelada') return false;
     const quotes = this.quotePanel();
-    return !!snapshot && snapshot.total !== null && snapshot.received === snapshot.total &&
-      !!quotes && !quotes.loading() && !quotes.failed() && this.latestQuote()?.state !== 'pending';
+    if (!quotes || quotes.loading() || quotes.failed()) return false;
+    if (this.latestQuote()?.state === 'pending') return false;
+    if (this.role() === 'employee') {
+      const snapshot = this.paymentsPanel()?.snapshot();
+      return !!snapshot && snapshot.total !== null;
+    }
+    return true;
   }
   readonly assigneeName = computed(() => {
     const id = this.details()?.order.assigned_to;
@@ -713,6 +750,18 @@ export class ServiceOrderDetail {
   readonly workflowStatuses = serviceOrderWorkflowStatuses;
   readonly cancelMode = signal(false);
   readonly statusMenuOpen = signal(false);
+  readonly paymentReceiptOpen = signal(false);
+  readonly detailOrderContext = computed<PaymentReceiptOrderContext | null>(() => {
+    const order = this.details()?.order;
+    if (!order) return null;
+    return {
+      id: order.id,
+      number: order.number,
+      status: order.status,
+      deviceModel: order.device_model ?? null,
+      clientName: order.clients?.name ?? null,
+    };
+  });
   readonly sectionLabels = {
     resumo: 'Resumo',
     reparo: 'Reparo',
@@ -802,9 +851,31 @@ export class ServiceOrderDetail {
   selectDetailStatus(status: ServiceOrderWorkflowStatus): void {
     const order = this.details()?.order;
     if (!order || status === order.status || !this.canSelectWorkflowStatus(status) || this.saving()) return;
-    const observations = this.form.controls.observations.value;
     this.statusMenuOpen.set(false);
+    if (status === 'pago') {
+      this.paymentReceiptOpen.set(true);
+      return;
+    }
+    const observations = this.form.controls.observations.value;
     void this.changeOrderStatus(status, observations);
+  }
+
+  async onDetailReceiptConfirmed(result: ConfirmPaymentReceiptResult): Promise<void> {
+    this.paymentReceiptOpen.set(false);
+    const company = this.auth.activeCompanyId();
+    const order = this.details()?.order;
+    const text =
+      result.status === 'entregue'
+        ? result.consumed_reservations > 0
+          ? `Recebimento confirmado, ${result.consumed_reservations} peça(s) baixada(s) do estoque e OS concluída como entregue.`
+          : 'Recebimento confirmado e OS concluída como entregue.'
+        : result.status === 'pago'
+          ? 'Recebimento confirmado e OS marcada como paga.'
+          : 'Recebimento registrado.';
+    this.feedback.set({ text, tone: 'success' });
+    if (company && order) {
+      await Promise.all([this.load(company, order.id), this.paymentsPanel()?.load()]);
+    }
   }
 
   closeStatusMenuOnOutside(event: PointerEvent): void {

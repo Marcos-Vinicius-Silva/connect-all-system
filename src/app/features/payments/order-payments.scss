@@ -58,6 +58,11 @@ button {
   gap: 0.5rem;
 }
 
+.payment-meta {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
 @media (min-width: 40rem) {
   .payment-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1,4 +1,9 @@
 import { OrderPaymentsPanel } from '../payments/order-payments-panel';
+import {
+  PaymentReceiptDialog,
+  type PaymentReceiptOrderContext,
+} from '../payments/payment-receipt-dialog';
+import type { ConfirmPaymentReceiptResult } from '../../core/services/order-payments';
 import { orderLabelQr } from '../../core/utils/order-label-qr';
 import { AlertBanner } from '../../shared/alert-banner';
 import { AlertStack, DialogAlerts } from '../../shared/alert-stack';
@@ -51,6 +56,7 @@ import { OrderQuotes } from '../../core/services/order-quotes';
     DialogAlerts,
     NgTemplateOutlet,
     OrderPaymentsPanel,
+    PaymentReceiptDialog,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -1226,20 +1232,31 @@ import { OrderQuotes } from '../../core/services/order-quotes';
           <span class="visually-hidden">{{ visibleOrders().length }} encontradas</span>
         </div>
 
-        <div class="view-options" role="group" aria-label="Fila de atendimento">
-          @for (option of primaryQueueOptions; track option.value) {
+        @if (queueFilter() !== 'trash') {
+          <div class="status-quick-filters" role="group" aria-label="Filtro rápido por status">
             <button
               type="button"
-              [attr.aria-pressed]="queueFilter() === option.value"
-              (click)="selectQueue(option.value)"
+              class="status-chip"
+              [attr.aria-pressed]="!statusFilter()"
+              (click)="selectStatusFilter('')"
             >
-              {{ option.label }}
-              @if (option.value === 'trash') {
-                <span class="queue-count">{{ queueCounts()[option.value] }}</span>
-              }
+              Todos <span class="status-chip-count">{{ quickStatusTotal() }}</span>
             </button>
-          }
-        </div>
+            @for (status of quickStatusOptions(); track status) {
+              <button
+                type="button"
+                class="status-chip"
+                [attr.data-status]="status"
+                [attr.aria-pressed]="statusFilter() === status"
+                (click)="selectStatusFilter(status)"
+              >
+                <i [class]="'bi ' + statusIcon(status)" aria-hidden="true"></i>
+                {{ statusLabel(status) }}
+                <span class="status-chip-count">{{ statusCounts()[status] ?? 0 }}</span>
+              </button>
+            }
+          </div>
+        }
 
         <div class="orders-search-row">
           <label class="orders-search">
@@ -1556,7 +1573,7 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                 "
                 [attr.title]="
                   status === 'pago' && !paidStatusEligible()
-                    ? 'O total deve estar definido, o saldo zerado e não pode haver orçamento pendente.'
+                    ? paidDisabledReason()
                     : !allowedOrderTransitions(order).includes(status)
                       ? 'Seu perfil não pode alterar para este status.'
                       : null
@@ -1682,6 +1699,8 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                     [order]="order.id"
                     [manage]="canManageQuick()"
                     [cancelled]="order.status === 'cancelada'"
+                    [orderContext]="quickOrderContext()"
+                    (receiptConfirmed)="onQuickReceiptConfirmed($event)"
                   />
                 }
               </details>
@@ -1696,6 +1715,18 @@ import { OrderQuotes } from '../../core/services/order-quotes';
         }
       }
     </dialog>
+
+    @if (auth.activeCompanyId(); as company) {
+      <app-payment-receipt-dialog
+        [company]="company"
+        [order]="receiptOrderContext()"
+        [open]="receiptOrder() !== null"
+        [canManage]="canManageQuick()"
+        [requireSettlement]="true"
+        (closed)="receiptOrder.set(null)"
+        (confirmed)="onOrderReceiptConfirmed($event)"
+      />
+    }
 
     <article class="queue-print-label" #printLabel>
       @if (printOrder(); as order) {
@@ -1750,6 +1781,18 @@ export class ServiceOrdersPage {
   );
   readonly statusSavingId = signal<string | null>(null);
   readonly paidStatusEligible = signal(false);
+  readonly paidDisabledReason = signal(
+    'Verificando condições para confirmar o recebimento.',
+  );
+  readonly receiptOrder = signal<ServiceOrder | null>(null);
+  readonly receiptOrderContext = computed<PaymentReceiptOrderContext | null>(() => {
+    const order = this.receiptOrder();
+    return order ? this.toReceiptContext(order) : null;
+  });
+  readonly quickOrderContext = computed<PaymentReceiptOrderContext | null>(() => {
+    const order = this.quickOrder();
+    return order ? this.toReceiptContext(order) : null;
+  });
   readonly statusError = signal('');
   readonly cancelingOrderId = signal<string | null>(null);
   readonly cancelReason = signal('');
@@ -1811,7 +1854,7 @@ export class ServiceOrdersPage {
       const date = this.dateInBrasilia(order.created_at);
       if (date < start || date > end) return false;
       if (!currentScope) return true;
-      if (!this.matchesQueueStatus(queue, order.status) || (status && order.status !== status))
+      if (!this.matchesQueueStatus(queue, order.status) || (status && !this.matchesStatusFilter(order.status, status)))
         return false;
       if (queue === 'mine' && (!userId || order.assigned_to !== userId)) return false;
       if (queue === 'unassigned' && order.assigned_to) return false;
@@ -1913,12 +1956,17 @@ export class ServiceOrdersPage {
     if (!(trigger instanceof HTMLElement)) return;
     this.statusMenuOrderId.set(order.id);
     this.paidStatusEligible.set(false);
+    this.paidDisabledReason.set('Verificando condições para confirmar o recebimento.');
     this.statusError.set('');
     this.cancelingOrderId.set(null);
     this.cancelReason.set('');
     this.positionStatusMenu(order, trigger);
     const role = this.auth.activeMembership()?.role;
     const company = this.auth.activeCompanyId();
+    if (order.status === 'cancelada') {
+      this.paidDisabledReason.set('Reabra a OS antes de registrar recebimentos ou marcar como paga.');
+      return;
+    }
     if (company && (role === 'owner' || role === 'admin' || role === 'employee')) {
       try {
         const [balance, quotes] = await Promise.all([
@@ -1926,14 +1974,26 @@ export class ServiceOrdersPage {
           this.orderQuotes.list(company, order.id),
         ]);
         if (this.statusMenuOrderId() !== order.id) return;
-        this.paidStatusEligible.set(
-          balance.total !== null &&
-            balance.received === balance.total &&
-            !quotes.some((quote) => quote.state === 'pending'),
-        );
+        const hasPendingQuote = quotes.some((quote) => quote.state === 'pending');
+        if (hasPendingQuote) {
+          this.paidStatusEligible.set(false);
+          this.paidDisabledReason.set(
+            'Responda ou encerre o orçamento pendente antes de marcar a OS como paga.',
+          );
+        } else if (role === 'employee' && balance.total === null) {
+          this.paidStatusEligible.set(false);
+          this.paidDisabledReason.set(
+            'Aguarde proprietário ou administrador definir o total da OS.',
+          );
+        } else {
+          this.paidStatusEligible.set(true);
+          this.paidDisabledReason.set('');
+        }
       } catch {
-        if (this.statusMenuOrderId() === order.id)
+        if (this.statusMenuOrderId() === order.id) {
+          this.paidDisabledReason.set('Não foi possível verificar o saldo para liberar o status Pago.');
           this.statusError.set('Não foi possível verificar o saldo para liberar o status Pago.');
+        }
       }
     }
   }
@@ -1941,7 +2001,58 @@ export class ServiceOrdersPage {
   selectOrderStatus(order: ServiceOrder, status: ServiceOrderWorkflowStatus): void {
     if (status === order.status || (status === 'pago' && !this.paidStatusEligible())) return;
     if (!this.allowedOrderTransitions(order).includes(status)) return;
+    if (status === 'pago') {
+      this.closeStatusMenu();
+      this.receiptOrder.set(order);
+      return;
+    }
     void this.saveOrderStatus(order, status, '');
+  }
+
+  onOrderReceiptConfirmed(result: ConfirmPaymentReceiptResult): void {
+    const order = this.receiptOrder();
+    this.receiptOrder.set(null);
+    if (!order) return;
+    this.applyReceiptUpdate(order.id, result);
+    this.error.set(false);
+    this.message.set(
+      result.status === 'entregue'
+        ? result.consumed_reservations > 0
+          ? `Recebimento confirmado, ${result.consumed_reservations} peça(s) baixada(s) do estoque e OS #${this.formatNumber(order.number)} entregue.`
+          : `Recebimento confirmado e OS #${this.formatNumber(order.number)} concluída como entregue.`
+        : `Recebimento confirmado e OS #${this.formatNumber(order.number)} marcada como paga.`,
+    );
+  }
+
+  onQuickReceiptConfirmed(result: ConfirmPaymentReceiptResult): void {
+    const order = this.quickOrder();
+    if (!order) return;
+    this.applyReceiptUpdate(order.id, result);
+    this.quickOrder.update((current) =>
+      current && current.id === order.id
+        ? { ...current, status: result.status, total_cents: result.total }
+        : current,
+    );
+  }
+
+  private applyReceiptUpdate(orderId: string, result: ConfirmPaymentReceiptResult): void {
+    this.orders.update((orders) =>
+      orders.map((item) =>
+        item.id === orderId
+          ? { ...item, status: result.status, total_cents: result.total }
+          : item,
+      ),
+    );
+  }
+
+  private toReceiptContext(order: ServiceOrder): PaymentReceiptOrderContext {
+    return {
+      id: order.id,
+      number: order.number,
+      status: order.status,
+      deviceModel: order.device_model ?? null,
+      clientName: order.clients?.name ?? null,
+    };
   }
 
   beginOrderCancellation(order: ServiceOrder): void {
@@ -2192,9 +2303,6 @@ export class ServiceOrdersPage {
     { value: 'unassigned', label: 'Sem técnico' },
     { value: 'pickup', label: 'Prontas para retirada' },
   ] as const;
-  readonly primaryQueueOptions = this.queueOptions.filter((option) =>
-    ['all', 'active', 'trash'].includes(option.value),
-  );
   readonly queueFilter = signal<(typeof this.queueOptions)[number]['value']>('all');
   readonly queueStatuses = computed<ServiceOrderStatus[]>(() => {
     const queue = this.queueFilter();
@@ -2202,20 +2310,29 @@ export class ServiceOrdersPage {
     return statuses.filter((status) => this.matchesQueueStatus(queue, status));
   });
 
-  readonly queueCounts = computed(() => {
+  readonly quickStatusOptions = computed<ServiceOrderStatus[]>(() =>
+    this.queueStatuses().filter((status) => status !== 'cancelada'),
+  );
+
+  readonly statusCounts = computed(() => {
+    const queue = this.queueFilter();
     const userId = this.auth.user()?.id;
-    const orders = this.orders();
-    return Object.fromEntries(
-      this.queueOptions.map(({ value }) => [
-        value,
-        orders.filter(
-          (order) =>
-            this.matchesQueueStatus(value, order.status) &&
-            this.matchesQueueOrder(value, order, userId),
-        ).length,
-      ]),
-    );
+    const counts: Partial<Record<ServiceOrderStatus, number>> = {};
+    for (const order of this.orders()) {
+      if (!this.matchesQueueStatus(queue, order.status)) continue;
+      if (!this.matchesQueueOrder(queue, order, userId)) continue;
+      const key: ServiceOrderStatus =
+        order.status === 'aberta' || order.status === 'aguardando_aprovacao'
+          ? 'em_diagnostico'
+          : order.status;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
   });
+
+  readonly quickStatusTotal = computed(() =>
+    Object.values(this.statusCounts()).reduce((sum, count) => sum + (count ?? 0), 0),
+  );
 
   readonly orderSummary = computed(() => {
     const activeOrders = this.orders().filter(
@@ -2242,6 +2359,13 @@ export class ServiceOrdersPage {
     return queue === 'closed' ? closed : !closed;
   }
 
+  private matchesStatusFilter(orderStatus: ServiceOrderStatus, filter: ServiceOrderStatus): boolean {
+    if (filter === 'em_diagnostico') {
+      return ['aberta', 'em_diagnostico', 'aguardando_aprovacao'].includes(orderStatus);
+    }
+    return orderStatus === filter;
+  }
+
   private matchesQueueOrder(
     queue: (typeof this.queueOptions)[number]['value'],
     order: ServiceOrder,
@@ -2263,7 +2387,7 @@ export class ServiceOrdersPage {
     const overdueOnly = this.overdueOnly();
     const number = term.match(/^(?:os\s*#?\s*)?0*(\d+)$/)?.[1];
     const matches = this.orders().filter((order) => {
-      if (!queueStatuses.includes(order.status) || (status && order.status !== status))
+      if (!queueStatuses.includes(order.status) || (status && !this.matchesStatusFilter(order.status, status)))
         return false;
       if (!this.matchesQueueOrder(queue, order, userId)) return false;
       if (assignee && (order.assigned_to ?? 'unassigned') !== assignee) return false;
@@ -2304,7 +2428,7 @@ export class ServiceOrdersPage {
       Number(!!this.statusFilter()) +
       Number(!!this.assigneeFilter()) +
       Number(this.overdueOnly()) +
-      Number(!['all', 'active', 'trash'].includes(this.queueFilter())),
+      Number(this.queueFilter() !== 'all'),
   );
   readonly boardColumns = computed(() => {
     const filter = this.statusFilter();
@@ -3341,6 +3465,11 @@ export class ServiceOrdersPage {
     this.currentPage.set(1);
     const status = this.statusFilter();
     if (status && !this.queueStatuses().includes(status)) this.statusFilter.set('');
+  }
+
+  selectStatusFilter(status: ServiceOrderStatus | ''): void {
+    this.statusFilter.set(this.statusFilter() === status ? '' : status);
+    this.currentPage.set(1);
   }
 
   setStatusFilter(event: Event): void {

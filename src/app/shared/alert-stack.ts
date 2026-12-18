@@ -28,6 +28,8 @@ export class DialogAlerts {
 
   closeOnBackdrop(event: MouseEvent): void {
     if (!this.dialog.open) return;
+    const openDialogs = Array.from(this.dialog.ownerDocument.querySelectorAll('dialog[open]'));
+    if (openDialogs[openDialogs.length - 1] !== this.dialog) return;
     const bounds = this.dialog.getBoundingClientRect();
     const clickedOutside =
       event.clientX < bounds.left ||

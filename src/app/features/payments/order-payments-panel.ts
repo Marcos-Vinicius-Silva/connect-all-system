@@ -1,19 +1,23 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   OrderPayments,
   paymentMethods,
+  type ConfirmPaymentReceiptResult,
   type OrderPaymentsSnapshot,
-  type PaymentKind,
   type PaymentMethod,
 } from '../../core/services/order-payments';
 import { quoteMoney } from '../../core/services/order-quotes';
 import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
+import {
+  PaymentReceiptDialog,
+  type PaymentReceiptOrderContext,
+} from './payment-receipt-dialog';
 
 @Component({
   selector: 'app-order-payments',
-  imports: [AlertBanner, DatePipe, ReactiveFormsModule],
+  imports: [AlertBanner, DatePipe, PaymentReceiptDialog, ReactiveFormsModule],
   styleUrl: './order-payments.scss',
   template: `
     <section class="payments-panel" aria-labelledby="order-payments-title">
@@ -25,6 +29,16 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
         <p role="status">Carregando pagamentos.</p>
       } @else if (snapshot(); as data) {
         <dl class="payment-summary">
+          @if (data.discount_cents > 0 && data.subtotal !== null) {
+            <div>
+              <dt>Subtotal</dt>
+              <dd>{{ money(data.subtotal) }}</dd>
+            </div>
+            <div>
+              <dt>Desconto</dt>
+              <dd>-{{ money(data.discount_cents) }}</dd>
+            </div>
+          }
           <div>
             <dt>Total da OS</dt>
             <dd>{{ data.total === null ? 'A definir' : money(data.total) }}</dd>
@@ -45,49 +59,47 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
           }
         </dl>
         @if (data.quote_revision !== null) {
-          <p>Total da versão {{ data.quote_revision }} do orçamento aprovado.</p>
+          <p class="payment-meta">Total base da versão {{ data.quote_revision }} do orçamento aprovado.</p>
         }
-        <button type="button" (click)="load()" [disabled]="saving()">Atualizar pagamentos</button>
+        @if (data.latest_receipt; as receipt) {
+          <p class="payment-meta">
+            Último recebimento acompanhado por <strong>{{ receipt.responsible_name }}</strong>
+            @if (receipt.gift_description) {
+              · Brinde: {{ receipt.gift_description }}
+            }
+            @if (receipt.picked_up_at) {
+              · Retirado em {{ receipt.picked_up_at | date: 'dd/MM/yyyy HH:mm' }}
+            }
+          </p>
+        }
+
+        <div class="payment-actions">
+          @if (!cancelled()) {
+            <button
+              type="button"
+              class="primary"
+              [disabled]="saving()"
+              (click)="openReceiptDialog()"
+            >
+              <i class="bi bi-wallet2" aria-hidden="true"></i>
+              {{ balance() === 0 && data.total !== null ? 'Confirmar recebimento / retirada' : 'Confirmar recebimento' }}
+            </button>
+          }
+          <button type="button" (click)="load()" [disabled]="saving()">Atualizar pagamentos</button>
+        </div>
 
         @if (manage() && !cancelled() && data.quote_revision === null) {
           <form [formGroup]="totalForm" (ngSubmit)="saveTotal()">
             <label
-              >Total combinado (R$)
+              >Subtotal combinado (R$)
               <input type="number" min="0" step="0.01" formControlName="total" required />
             </label>
             <button type="submit" [disabled]="totalForm.invalid || totalForm.pristine || saving()">
-              Salvar total
+              Salvar subtotal
             </button>
           </form>
         }
 
-        @if (!cancelled() && (data.total === null || balance() > 0)) {
-          <form [formGroup]="paymentForm" (ngSubmit)="record()">
-            <h3>Registrar recebimento</h3>
-            <label
-              >Tipo
-              <select formControlName="kind">
-                <option value="deposit">Sinal</option>
-                <option value="payment">Pagamento</option>
-              </select>
-            </label>
-            <label
-              >Forma de pagamento
-              <select formControlName="method">
-                @for (method of methods; track method) {
-                  <option [value]="method">{{ methodLabels[method] }}</option>
-                }
-              </select>
-            </label>
-            <label
-              >Valor recebido (R$)
-              <input type="number" min="0.01" step="0.01" formControlName="amount" required />
-            </label>
-            <button type="submit" class="primary" [disabled]="paymentForm.invalid || saving()">
-              {{ saving() ? 'Salvando.' : 'Registrar valor recebido' }}
-            </button>
-          </form>
-        }
         <h3>Histórico de recebimentos</h3>
         @for (payment of data.payments; track payment.id) {
           <article>
@@ -96,6 +108,16 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
               {{ payment.kind === 'deposit' ? 'Sinal' : 'Pagamento' }} ·
               {{ methodLabels[payment.method] }}
             </p>
+            @if ((payment.fee_cents ?? 0) > 0) {
+              <p class="payment-meta">
+                Taxa {{ payment.fee_percent }}% ({{ money(payment.fee_cents ?? 0) }}) ·
+                @if (payment.pass_fee_to_client) {
+                  Repassada ao cliente · Cobrado {{ money(payment.charged_cents ?? payment.cents) }}
+                } @else {
+                  Absorvida pela loja
+                }
+              </p>
+            }
             <p>{{ payment.received_at | date: 'dd/MM/yyyy HH:mm' }}</p>
             @if (payment.reversed_at) {
               <p>
@@ -131,6 +153,16 @@ import { AlertBanner, type AlertMessage } from '../../shared/alert-banner';
         <app-alert-banner message="Não foi possível consultar os pagamentos da OS." />
         <button type="button" (click)="load()">Tentar novamente</button>
       }
+
+      <app-payment-receipt-dialog
+        [company]="company()"
+        [order]="effectiveOrderContext()"
+        [open]="receiptOpen()"
+        [canManage]="manage()"
+        [requireSettlement]="false"
+        (closed)="receiptOpen.set(false)"
+        (confirmed)="onReceiptConfirmed($event)"
+      />
     </section>
   `,
 })
@@ -138,20 +170,34 @@ export class OrderPaymentsPanel {
   private readonly service = inject(OrderPayments);
   private readonly fb = inject(FormBuilder).nonNullable;
   private request = 0;
-  private paymentAttempt: { signature: string; id: string } | null = null;
 
   readonly company = input.required<string>();
   readonly order = input.required<string>();
   readonly manage = input.required<boolean>();
   readonly cancelled = input.required<boolean>();
+  readonly orderContext = input<PaymentReceiptOrderContext | null>(null);
+  readonly receiptConfirmed = output<ConfirmPaymentReceiptResult>();
+
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly notice = signal<AlertMessage | null>(null);
   readonly snapshot = signal<OrderPaymentsSnapshot | null>(null);
   readonly reversing = signal<string | null>(null);
+  readonly receiptOpen = signal(false);
   readonly money = quoteMoney;
   readonly methodLabels = paymentMethods;
   readonly methods = Object.keys(paymentMethods) as PaymentMethod[];
+  readonly effectiveOrderContext = computed<PaymentReceiptOrderContext>(() => {
+    const provided = this.orderContext();
+    if (provided) return provided;
+    return {
+      id: this.order(),
+      number: 0,
+      status: this.cancelled() ? 'cancelada' : 'em_diagnostico',
+      deviceModel: null,
+      clientName: null,
+    };
+  });
   private readonly difference = computed(() => {
     const data = this.snapshot();
     return data?.total == null ? 0 : data.total - data.received;
@@ -166,11 +212,6 @@ export class OrderPaymentsPanel {
   readonly totalForm = this.fb.group({
     total: [0, [Validators.min(0), ...this.moneyValidators]],
   });
-  readonly paymentForm = this.fb.group({
-    amount: [0, [Validators.min(0.01), ...this.moneyValidators]],
-    kind: this.fb.control<PaymentKind>('payment'),
-    method: this.fb.control<PaymentMethod>('pix'),
-  });
   readonly reverseForm = this.fb.group({
     reason: ['', [Validators.required, Validators.maxLength(200), Validators.pattern(/\S/)]],
   });
@@ -179,8 +220,7 @@ export class OrderPaymentsPanel {
     effect(() => {
       this.notice.set(null);
       this.reversing.set(null);
-      this.paymentAttempt = null;
-      this.paymentForm.reset();
+      this.receiptOpen.set(false);
       void this.load();
     });
   }
@@ -194,12 +234,33 @@ export class OrderPaymentsPanel {
       const data = await this.service.read(company, order);
       if (request !== this.request) return;
       this.snapshot.set(data);
-      this.totalForm.reset({ total: (data.total ?? 0) / 100 });
+      this.totalForm.reset({ total: (data.subtotal ?? data.total ?? 0) / 100 });
     } catch {
       if (request === this.request) this.snapshot.set(null);
     } finally {
       if (request === this.request) this.loading.set(false);
     }
+  }
+
+  openReceiptDialog(): void {
+    if (this.cancelled() || this.saving() || this.loading()) return;
+    this.notice.set(null);
+    this.receiptOpen.set(true);
+  }
+
+  async onReceiptConfirmed(result: ConfirmPaymentReceiptResult): Promise<void> {
+    this.receiptOpen.set(false);
+    const text =
+      result.status === 'entregue'
+        ? result.consumed_reservations > 0
+          ? `Recebimento confirmado, ${result.consumed_reservations} peça(s) baixada(s) do estoque e OS marcada como entregue.`
+          : 'Recebimento confirmado e OS marcada como entregue.'
+        : result.status === 'pago'
+          ? 'Recebimento confirmado e OS marcada como paga.'
+          : 'Recebimento registrado.';
+    this.notice.set({ text, tone: 'success' });
+    await this.load();
+    this.receiptConfirmed.emit(result);
   }
 
   saveTotal(): void {
@@ -208,27 +269,7 @@ export class OrderPaymentsPanel {
     const cents = Math.round(this.totalForm.controls.total.value * 100);
     void this.commit(
       (company, order) => this.service.setTotal(company, order, cents),
-      'Total atualizado.',
-    );
-  }
-
-  record(): void {
-    if (this.cancelled() || this.paymentForm.invalid || this.saving() || this.loading()) return;
-    const { amount, kind, method } = this.paymentForm.getRawValue();
-    const cents = Math.round(amount * 100);
-    const signature = `${cents}:${kind}:${method}`;
-    if (this.paymentAttempt?.signature !== signature)
-      this.paymentAttempt = { signature, id: crypto.randomUUID() };
-    const id = this.paymentAttempt.id;
-    void this.commit(
-      async (company, order) => {
-        await this.service.record(company, order, id, cents, kind, method);
-      },
-      'Recebimento registrado.',
-      () => {
-        this.paymentAttempt = null;
-        this.paymentForm.reset();
-      },
+      'Subtotal atualizado.',
     );
   }
 

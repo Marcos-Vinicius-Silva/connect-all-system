@@ -9,8 +9,21 @@ const serviceId = '88888888-8888-4888-8888-888888888888';
 const partId = '99999999-9999-4999-8999-999999999999';
 let createdOrderPayload: Record<string, unknown> | null = null;
 let updatedClientPayload: Record<string, unknown> | null = null;
+let confirmedReceiptPayload: Record<string, unknown> | null = null;
 let clientCreatorId = userId;
-let paymentSnapshot = { total: 7000, received: 0, payments: [] as unknown[] };
+let paymentSnapshot: Record<string, unknown> = {
+  subtotal: 7000,
+  discount_type: null,
+  discount_value: 0,
+  discount_cents: 0,
+  total: 7000,
+  quote_revision: null,
+  received: 0,
+  picked_up_at: null,
+  latest_receipt: null,
+  payments: [] as unknown[],
+};
+let quoteRows: Array<Record<string, unknown>> = [];
 let membershipRows: Array<Record<string, unknown>> = [];
 
 const orders = Array.from({ length: 53 }, (_, index) => ({
@@ -52,8 +65,21 @@ test.describe('Lista de ordens responsiva', () => {
   test.beforeEach(async ({ page }) => {
     createdOrderPayload = null;
     updatedClientPayload = null;
+    confirmedReceiptPayload = null;
     clientCreatorId = userId;
-    paymentSnapshot = { total: 7000, received: 0, payments: [] };
+    paymentSnapshot = {
+      subtotal: 7000,
+      discount_type: null,
+      discount_value: 0,
+      discount_cents: 0,
+      total: 7000,
+      quote_revision: null,
+      received: 0,
+      picked_up_at: null,
+      latest_receipt: null,
+      payments: [],
+    };
+    quoteRows = [];
     membershipRows = [{
       role: 'owner',
       company_id: companyId,
@@ -111,8 +137,45 @@ test.describe('Lista de ordens responsiva', () => {
         });
       } else if (url.includes('/rpc/read_order_payments')) {
         await route.fulfill({ json: paymentSnapshot, headers });
+      } else if (url.includes('/rpc/confirm_order_payment_receipt')) {
+        confirmedReceiptPayload = request.postDataJSON() as Record<string, unknown>;
+        const pickupStatus = confirmedReceiptPayload['target_pickup_status'];
+        const payments = (confirmedReceiptPayload['target_payments'] as Array<{ cents: number }>) ?? [];
+        const incoming = payments.reduce((sum, item) => sum + Number(item.cents ?? 0), 0);
+        const subtotal = Number(paymentSnapshot['subtotal'] ?? 7000);
+        const discountType = confirmedReceiptPayload['target_discount_type'];
+        const discountValue = Number(confirmedReceiptPayload['target_discount_value'] ?? 0);
+        const discountCents =
+          discountType === 'percent'
+            ? Math.round((subtotal * discountValue) / 100)
+            : Math.round(discountValue * 100);
+        const netTotal = Math.max(0, subtotal - discountCents);
+        const received = Number(paymentSnapshot['received'] ?? 0) + incoming;
+        const settled = received === netTotal;
+        const nextStatus = settled ? (pickupStatus === 'picked_up' ? 'entregue' : 'pago') : 'pronta';
+        paymentSnapshot = {
+          ...paymentSnapshot,
+          discount_type: discountCents > 0 ? discountType : null,
+          discount_value: discountCents > 0 ? discountValue : 0,
+          discount_cents: discountCents,
+          total: netTotal,
+          received,
+        };
+        await route.fulfill({
+          json: {
+            receipt_id: confirmedReceiptPayload['receipt_ref'],
+            status: nextStatus,
+            subtotal,
+            discount_cents: discountCents,
+            total: netTotal,
+            received,
+            balance: Math.max(0, netTotal - received),
+            consumed_reservations: pickupStatus === 'picked_up' ? 1 : 0,
+          },
+          headers,
+        });
       } else if (url.includes('/rpc/read_order_quotes')) {
-        await route.fulfill({ json: [], headers });
+        await route.fulfill({ json: quoteRows, headers });
       } else if (url.includes('/rpc/read_service_order_activity')) {
         await route.fulfill({ json: [], headers });
       } else if (url.includes('/rpc/list_order_acceptances')) {
@@ -143,7 +206,10 @@ test.describe('Lista de ordens responsiva', () => {
       } else if (url.includes('/rest/v1/stock_parts')) {
         await route.fulfill({ json: [{ id: partId, sku: 'TELA-1', name: 'Tela de teste', minimum: 0, on_hand: 5, reserved: 1 }], headers });
       } else if (url.includes('/rest/v1/service_orders')) {
-        await route.fulfill({ json: orders, headers });
+        const idFilter = new URL(url).searchParams.get('id');
+        const targetId = idFilter?.startsWith('eq.') ? idFilter.slice(3) : null;
+        const filtered = targetId ? orders.filter((item) => item.id === targetId) : orders;
+        await route.fulfill({ json: filtered, headers });
       } else {
         await route.fulfill({ status: 404, headers });
       }
@@ -370,20 +436,22 @@ test.describe('Lista de ordens responsiva', () => {
       content: document.documentElement.scrollWidth,
     }));
     expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
-    const tabBounds = await page.evaluate(() =>
+    const chipBounds = await page.evaluate(() =>
       Array.from(
         document.querySelectorAll<HTMLButtonElement>(
-          '.orders-page .view-options[aria-label="Fila de atendimento"] button',
+          '.orders-page .status-quick-filters button',
         ),
-      ).map((button) => {
-        const { x, y, right } = button.getBoundingClientRect();
-        return { x, y, right };
-      }),
+      )
+        .slice(0, 3)
+        .map((button) => {
+          const { x, y, right } = button.getBoundingClientRect();
+          return { x, y, right };
+        }),
     );
-    expect(tabBounds[0].y).toBe(tabBounds[1].y);
-    expect(tabBounds[1].y).toBe(tabBounds[2].y);
-    expect(tabBounds[0].right).toBeLessThanOrEqual(tabBounds[1].x + 1);
-    expect(tabBounds[1].right).toBeLessThanOrEqual(tabBounds[2].x + 1);
+    expect(chipBounds[0].y).toBe(chipBounds[1].y);
+    expect(chipBounds[1].y).toBe(chipBounds[2].y);
+    expect(chipBounds[0].right).toBeLessThanOrEqual(chipBounds[1].x + 1);
+    expect(chipBounds[1].right).toBeLessThanOrEqual(chipBounds[2].x + 1);
 
     const navRows = await page.evaluate(() => {
       if (window.innerWidth >= 768) return null;
@@ -400,7 +468,8 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(page.locator('.order-item')).toHaveCount(3);
   });
 
-  test('só habilita Pago com saldo zerado e oferece o filtro de status', async ({ page }) => {
+  test('abre Confirmar recebimento ao selecionar Pago e bloqueia com orçamento pendente', async ({ page }) => {
+    quoteRows = [{ id: 'q-1', revision: 1, state: 'pending', items: [], approved_total: null, answered_at: null }];
     await page.goto('/ordens');
     const paidOrder = page.locator('.order-item').filter({ hasText: '#00198' });
     await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
@@ -408,18 +477,61 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeDisabled();
     await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
 
-    paymentSnapshot = { total: 7000, received: 7000, payments: [] };
+    quoteRows = [];
     await paidOrder.getByRole('button', { name: /Alterar status da OS/ }).click();
     await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeEnabled();
-    const changeRequest = page.waitForRequest((request) => request.url().includes('/rpc/change_service_order_status'));
     await menu.getByRole('menuitemradio', { name: 'Pago' }).click();
-    expect((await changeRequest).postDataJSON()).toMatchObject({ expected_status: 'pronta', target_status: 'pago' });
+
+    const dialog = page.getByRole('dialog', { name: 'Confirmar recebimento' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '10%' }).click();
+    await dialog.getByLabel(/O cliente ainda não retirou/).check();
+
+    const receiptRequest = page.waitForRequest((request) =>
+      request.url().includes('/rpc/confirm_order_payment_receipt'),
+    );
+    await dialog.getByRole('button', { name: 'Confirmar recebimento' }).click();
+    await receiptRequest;
+
+    expect(confirmedReceiptPayload).toMatchObject({
+      target_discount_type: 'percent',
+      target_discount_value: 10,
+      target_pickup_status: 'pending',
+      target_require_settlement: true,
+      target_payments: [expect.objectContaining({ method: 'pix', cents: 6300 })],
+    });
     await expect(paidOrder.getByText('Pago', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Filtros' }).click();
     await page.locator('.order-filter-panel select').nth(1).selectOption('pago');
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.locator('.order-item')).toContainText('Pago');
+  });
+
+  test('usa o mesmo fluxo de Confirmar recebimento no detalhe da OS e conclui como Entregue quando já retirou', async ({ page }) => {
+    await page.goto(`/ordens/${orders[2].id}`);
+    await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Confirmar recebimento' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Taxa (%)').fill('5');
+    await dialog.getByLabel(/Repassar taxas ao cliente/).check();
+    await expect(dialog).toContainText('R$ 73,50');
+    await dialog.getByLabel(/Já retirou/).check();
+
+    const receiptRequest = page.waitForRequest((request) =>
+      request.url().includes('/rpc/confirm_order_payment_receipt'),
+    );
+    await dialog.getByRole('button', { name: 'Confirmar recebimento' }).click();
+    await receiptRequest;
+
+    expect(confirmedReceiptPayload).toMatchObject({
+      target_pass_fee_to_client: true,
+      target_pickup_status: 'picked_up',
+      target_require_settlement: false,
+      target_payments: [expect.objectContaining({ method: 'pix', cents: 7000, fee_percent: 5 })],
+    });
   });
 
   test('mantém o seletor alinhado à unidade ativa e sincroniza outra aba', async ({ page }) => {
@@ -450,9 +562,38 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(selector).toHaveValue(companyId);
   });
 
-  test('filtra OS canceladas pela aba Lixeira', async ({ page }) => {
+  test('filtra rapidamente pelos chips de status sem gerar rolagem horizontal', async ({ page }) => {
     await page.goto('/ordens');
-    await page.getByRole('button', { name: /Lixeira/ }).click();
+    const quickBar = page.getByRole('group', { name: 'Filtro rápido por status' });
+    await expect(quickBar).toBeVisible();
+    await expect(quickBar.getByRole('button', { name: /Todos/ })).toHaveAttribute('aria-pressed', 'true');
+
+    const readyChip = quickBar.getByRole('button', { name: /Concluído/ });
+    await expect(readyChip).toContainText('1');
+    await readyChip.click();
+    await expect(readyChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.order-item')).toHaveCount(1);
+    await expect(page.locator('.order-item').first()).toContainText('#00198');
+
+    await readyChip.click();
+    await expect(quickBar.getByRole('button', { name: /Todos/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.order-item')).toHaveCount(50);
+
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+
+    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.locator('.order-filter-panel select').first().selectOption('trash');
+    await expect(quickBar).toHaveCount(0);
+  });
+
+  test('filtra OS canceladas pela fila Lixeira', async ({ page }) => {
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.locator('.order-filter-panel select').first().selectOption('trash');
 
     await expect(page.locator('.order-item')).toHaveCount(1);
     await expect(page.getByText('Troca de frontal')).toBeVisible();
@@ -481,7 +622,7 @@ test.describe('Lista de ordens responsiva', () => {
     await expect(menu.getByRole('menuitemradio', { name: 'Aguardando Peça' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Em Serviço' })).toBeDisabled();
     await expect(menu.getByRole('menuitemradio', { name: 'Concluído' })).toBeVisible();
-    await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeDisabled();
+    await expect(menu.getByRole('menuitemradio', { name: 'Pago' })).toBeEnabled();
     await expect(menu.getByRole('menuitemradio', { name: 'Interrompido' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Cancelar OS' })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'Entregue' })).toHaveCount(0);
@@ -533,7 +674,8 @@ test.describe('Lista de ordens responsiva', () => {
 
   test('reabre uma OS cancelada por qualquer status fixo', async ({ page }) => {
     await page.goto('/ordens');
-    await page.getByRole('button', { name: /Lixeira/ }).click();
+    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.locator('.order-filter-panel select').first().selectOption('trash');
     const orderCard = page.locator('.order-item').filter({ hasText: '#00200' });
     await orderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
     const menu = page.getByRole('menu', { name: 'Status da OS 00200' });
