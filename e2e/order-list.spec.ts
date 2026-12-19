@@ -11,6 +11,8 @@ let createdOrderPayload: Record<string, unknown> | null = null;
 let updatedClientPayload: Record<string, unknown> | null = null;
 let confirmedReceiptPayload: Record<string, unknown> | null = null;
 let savedChecklistPayload: Record<string, unknown> | null = null;
+let deletedOrderPayload: Record<string, unknown> | null = null;
+let isPlatformAdminFlag = true;
 let clientCreatorId = userId;
 let paymentSnapshot: Record<string, unknown> = {
   subtotal: 7000,
@@ -37,9 +39,11 @@ const orders = Array.from({ length: 53 }, (_, index) => ({
         ? 'entregue'
         : index === 2
           ? 'pronta'
-          : index % 3 === 0
-            ? 'em_reparo'
-            : 'em_diagnostico',
+          : index === 4
+            ? 'aberta'
+            : index % 3 === 0
+              ? 'em_reparo'
+              : 'em_diagnostico',
   problem_description: index === 0 ? 'Troca de frontal' : 'Avaliar aparelho',
   internal_notes: null,
   device_model: index === 0 ? 'Motorola G60' : 'Modelo de teste',
@@ -68,6 +72,8 @@ test.describe('Lista de ordens responsiva', () => {
     updatedClientPayload = null;
     confirmedReceiptPayload = null;
     savedChecklistPayload = null;
+    deletedOrderPayload = null;
+    isPlatformAdminFlag = true;
     clientCreatorId = userId;
     paymentSnapshot = {
       subtotal: 7000,
@@ -124,7 +130,18 @@ test.describe('Lista de ordens responsiva', () => {
       if (request.method() === 'OPTIONS') {
         await route.fulfill({ status: 204, headers });
       } else if (url.includes('/rpc/is_platform_admin')) {
-        await route.fulfill({ json: true, headers });
+        await route.fulfill({ json: isPlatformAdminFlag, headers });
+      } else if (url.includes('/rpc/delete_service_order_permanently')) {
+        deletedOrderPayload = request.postDataJSON() as Record<string, unknown>;
+        const target = orders.find((item) => item.id === deletedOrderPayload?.['target_order_id']);
+        await route.fulfill({
+          json: {
+            deleted_order_id: deletedOrderPayload?.['target_order_id'],
+            number: target?.number ?? 0,
+            photo_paths: [],
+          },
+          headers,
+        });
       } else if (url.includes('/rpc/list_order_assignees')) {
         await route.fulfill({ json: [{ user_id: userId, display_name: 'Técnico Teste', assignable: true }], headers });
       } else if (url.includes('/rpc/list_order_intake_members')) {
@@ -769,5 +786,36 @@ test.describe('Lista de ordens responsiva', () => {
     await menu.getByRole('menuitemradio', { name: 'Aguardando Peça' }).click();
     const request = await statusRequest;
     expect(request.postDataJSON()).toMatchObject({ expected_status: 'cancelada', target_status: 'aguardando_peca' });
+  });
+
+  test('inclui OS com status aberta no filtro rápido Em Análise e permite exclusão permanente apenas pela conta administradora central', async ({ page }) => {
+    await page.goto('/ordens');
+    const quickBar = page.getByRole('group', { name: 'Filtro rápido por status' });
+    const analysisChip = quickBar.getByRole('button', { name: /Em Análise/ });
+    await analysisChip.click();
+    const openOrderCard = page.locator('.order-item').filter({ hasText: '#00196' });
+    await expect(openOrderCard).toBeVisible();
+
+    await openOrderCard.getByRole('button', { name: /Alterar status da OS/ }).click();
+    const menu = page.getByRole('menu', { name: 'Status da OS 00196' });
+    await menu.getByRole('menuitem', { name: 'Excluir OS permanentemente' }).click();
+    const deleteRequest = page.waitForRequest((req) =>
+      req.url().includes('/rpc/delete_service_order_permanently'),
+    );
+    await menu.getByRole('button', { name: 'Confirmar exclusão permanente' }).click();
+    await deleteRequest;
+    expect(deletedOrderPayload).toMatchObject({
+      target_company_id: companyId,
+      target_order_id: orders[4].id,
+    });
+    await expect(openOrderCard).toHaveCount(0);
+
+    isPlatformAdminFlag = false;
+    await page.goto(`/ordens/${orders[2].id}`);
+    await expect(page.getByRole('button', { name: 'Excluir OS permanentemente' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Alterar status da OS' }).click();
+    await expect(
+      page.getByRole('menu', { name: 'Status da ordem de serviço' }).getByRole('menuitem', { name: 'Excluir OS permanentemente' }),
+    ).toHaveCount(0);
   });
 });

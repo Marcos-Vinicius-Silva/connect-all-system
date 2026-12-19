@@ -1,5 +1,12 @@
 # Progresso
 
+## Correção de visibilidade/filtro rápido de novas OS e exclusão permanente pelo administrador central
+
+Investigada e corrigida a ausência das novas OS na listagem (como as OS `#00006` a `#00010` em Indaiatuba) e a divergência dos filtros rápidos, além de implementada a exclusão definitiva de OS para a conta administradora central:
+
+- **Causa raiz e correção no banco (`202612180002_fix_canonical_open_status_and_admin_order_delete.sql`):** a função `create_service_order` ainda gravava o status legado `'aberta'` ao criar novas OS, enquanto `queueStatuses` na listagem verificava apenas os 6 status operacionais canônicos (`em_diagnostico`, `aguardando_peca`, `em_reparo`, `pronta`, `pago`, `interrompido`) + `entregue`/`cancelada`, ocultando as OS recém-abertas da lista embora os contadores dos chips as somassem em **Em Análise**. A função foi atualizada para criar novas OS diretamente em `'em_diagnostico'`, os registros existentes em `'aberta'`/`'aguardando_aprovacao'` foram normalizados no Supabase (`jcmsfcoztjsdsukfnihz`) e a filtragem no frontend (`service-orders.ts` e `service-orders.ts` / `countByStatus`) passou a tratar status legados de forma canônica, sincronizando também os contadores dos chips com a busca (incluindo defeito relatado) e filtros ativos.
+- **Exclusão permanente pela administração central (`delete_service_order_permanently`):** adicionada função transacional restrita a `public.is_platform_admin()` que estorna reservas/baixas de peças no estoque, remove vínculos de garantia, apaga anexos do bucket `service-order-photos`, exclui o segredo do Supabase Vault em cascata e remove definitivamente a OS. Disponibilizada com confirmação em duas etapas no menu de status dos cartões, nas ações rápidas e nos detalhes da OS apenas para a conta que gerencia todas as lojas.
+
 ## Design System Connect Precision — Etapa 3 (Telas Operacionais e Limpeza de Estilos)
 
 Implementada a Etapa 3 do Design System aprovado (`Connect Precision — Cobalt & Cyan`), padronizando todas as telas operacionais e eliminando os avisos de budget de estilos dos componentes:

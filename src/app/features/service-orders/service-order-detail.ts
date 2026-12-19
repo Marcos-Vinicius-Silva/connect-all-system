@@ -110,6 +110,13 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                         {{ saving() ? 'Salvando…' : 'Confirmar cancelamento' }}
                       </button>
                     </div>
+                  } @else if (deleteMode()) {
+                    <div class="status-cancel-form">
+                      <label>Excluir OS #{{ formatNumber(detail.order.number) }} de forma definitiva? Esta ação apaga pagamentos, histórico e anexos.</label>
+                      <button type="button" class="status-cancel-confirm ui-btn-danger" [disabled]="saving()" (click)="confirmPermanentDeletion()">
+                        {{ saving() ? 'Excluindo…' : 'Confirmar exclusão permanente' }}
+                      </button>
+                    </div>
                   } @else {
                     @for (status of workflowStatuses; track status) {
                       <button
@@ -130,6 +137,11 @@ import { OrderTrackingPanel } from './order-tracking-panel';
                     @if (canCancelOrder()) {
                       <button type="button" class="status-menu-action" role="menuitem" (click)="startCancellation()">
                         <i class="bi bi-x-circle" aria-hidden="true"></i><span>Cancelar OS</span>
+                      </button>
+                    }
+                    @if (auth.isPlatformAdmin()) {
+                      <button type="button" class="status-menu-action" role="menuitem" (click)="startPermanentDeletion()">
+                        <i class="bi bi-trash3" aria-hidden="true"></i><span>Excluir OS permanentemente</span>
                       </button>
                     }
                   }
@@ -301,6 +313,36 @@ import { OrderTrackingPanel } from './order-tracking-panel';
             <button type="button" class="detail-action" (click)="print('label')">
               <i class="bi bi-tag" aria-hidden="true"></i> Imprimir etiqueta
             </button>
+            @if (auth.isPlatformAdmin()) {
+              @if (!detailDeleteConfirm()) {
+                <button
+                  type="button"
+                  class="detail-action ui-btn-danger"
+                  [disabled]="saving()"
+                  (click)="detailDeleteConfirm.set(true)"
+                >
+                  <i class="bi bi-trash3" aria-hidden="true"></i> Excluir OS permanentemente
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="detail-action ui-btn-danger"
+                  [disabled]="saving()"
+                  (click)="confirmPermanentDeletion()"
+                >
+                  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                  {{ saving() ? 'Excluindo…' : 'Confirmar exclusão definitiva' }}
+                </button>
+                <button
+                  type="button"
+                  class="detail-action"
+                  [disabled]="saving()"
+                  (click)="detailDeleteConfirm.set(false)"
+                >
+                  Manter OS
+                </button>
+              }
+            }
           </div>
           @if (localLabelUrl()) {
             <p class="muted">
@@ -616,13 +658,14 @@ export class ServiceOrderDetail {
   private readonly orders = inject(ServiceOrders);
   private readonly payments = inject(OrderPayments);
   private readonly clients = inject(Clients);
+  private readonly router = inject(Router);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
   private readonly orderId = computed(() => this.params()?.get('id'));
   private loadVersion = 0;
 
   readonly returnState = {
     orderQueue: (
-      (inject(Router).currentNavigation()?.extras.state ?? this.location.getState()) as {
+      (this.router.currentNavigation()?.extras.state ?? this.location.getState()) as {
         orderQueue?: unknown;
       } | null
     )?.orderQueue,
@@ -675,7 +718,10 @@ export class ServiceOrderDetail {
   readonly canPublishQuote = computed(() => this.canManage() || this.role() === 'manager');
   readonly canViewPayments = computed(() => this.canManage() || this.role() === 'employee');
   canAccessStatusControl(): boolean {
-    return ['owner', 'admin', 'manager', 'employee'].includes(this.role() ?? '');
+    return (
+      ['owner', 'admin', 'manager', 'employee'].includes(this.role() ?? '') ||
+      this.auth.isPlatformAdmin()
+    );
   }
   canSelectWorkflowStatus(status: string): boolean {
     if (!this.workflowStatuses.includes(status as ServiceOrderWorkflowStatus)) return false;
@@ -756,6 +802,8 @@ export class ServiceOrderDetail {
   });
   readonly workflowStatuses = serviceOrderWorkflowStatuses;
   readonly cancelMode = signal(false);
+  readonly deleteMode = signal(false);
+  readonly detailDeleteConfirm = signal(false);
   readonly statusMenuOpen = signal(false);
   readonly paymentReceiptOpen = signal(false);
   readonly receiptDialogInitialView = signal<'payment' | 'warranty'>('payment');
@@ -858,6 +906,7 @@ export class ServiceOrderDetail {
     if (!this.canAccessStatusControl() || this.saving()) return;
     this.statusMenuOpen.update((open) => !open);
     this.cancelMode.set(false);
+    this.deleteMode.set(false);
     this.form.controls.observations.reset('');
   }
 
@@ -905,6 +954,7 @@ export class ServiceOrderDetail {
     if (target instanceof Element && target.closest('.detail-status-picker')) return;
     this.statusMenuOpen.set(false);
     this.cancelMode.set(false);
+    this.deleteMode.set(false);
   }
 
   statusIcon(status: ServiceOrderStatus): string {
@@ -1023,6 +1073,8 @@ export class ServiceOrderDetail {
       this.unlockError.set('');
       this.section.set('resumo');
       this.feedback.set(null);
+      this.detailDeleteConfirm.set(false);
+      this.deleteMode.set(false);
       this.form.reset();
       if (company && order) void this.load(company, order);
       else this.loading.set(false);
@@ -1046,8 +1098,38 @@ export class ServiceOrderDetail {
 
   startCancellation(): void {
     if (!this.canCancelOrder() || this.saving()) return;
+    this.deleteMode.set(false);
     this.cancelMode.set(true);
     this.form.reset({ status: '', observations: '' });
+  }
+
+  startPermanentDeletion(): void {
+    if (!this.auth.isPlatformAdmin() || this.saving()) return;
+    this.cancelMode.set(false);
+    this.deleteMode.set(true);
+  }
+
+  async confirmPermanentDeletion(): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    const order = this.details()?.order;
+    if (!company || !order || !this.auth.isPlatformAdmin() || this.saving()) return;
+    const version = ++this.loadVersion;
+    this.saving.set(true);
+    this.feedback.set(null);
+    try {
+      await this.orders.deletePermanently(company, order.id);
+      if (version !== this.loadVersion) return;
+      this.statusMenuOpen.set(false);
+      this.deleteMode.set(false);
+      this.detailDeleteConfirm.set(false);
+      await this.router.navigate(['/ordens'], { state: this.returnState });
+    } catch (error) {
+      if (version === this.loadVersion) {
+        this.report(error, 'Não foi possível excluir a ordem de serviço permanentemente.');
+      }
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   async confirmCancellation(): Promise<void> {

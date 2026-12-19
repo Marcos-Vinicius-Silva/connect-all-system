@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## Correção da listagem/filtros rápidos de OS e exclusão permanente para administração central
+
+- Corrigido `public.create_service_order` para gravar `'em_diagnostico'` (Em Análise) na abertura de novas OS e migradas as OS existentes com status `'aberta'` (como as OS recentes da unidade Connect Indaiatuba).
+- Sincronizados `visibleOrders`, `statusCounts`, `quickStatusTotal`, `boardColumns` e `countByStatus` (Painel) para mapear status legados para **Em Análise**, refletir busca/filtros ativos nos contadores dos chips rápidos e pesquisar também pelo defeito relatado.
+- Adicionado o RPC `public.delete_service_order_permanently` e o botão **Excluir OS permanentemente** (com confirmação) na listagem, ações rápidas e detalhe da OS, restrito exclusivamente à conta administradora central (`is_platform_admin`).
+
 ## Design System Connect Precision — Etapa 3 (Telas Operacionais e Budgets de CSS)
 
 - Padronizados cabeçalhos (`.ui-page-header`), tabelas (`.ui-table-wrap`), estados vazios e botões em **Visão geral**, **Ordens de serviço**, **Clientes**, **Estoque de peças**, **Equipe**, **Relatórios de operação** e **Gestão de lojas**.

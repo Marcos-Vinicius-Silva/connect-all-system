@@ -251,11 +251,16 @@ export class ServiceOrders {
     const client = this.supabase.client;
     if (!client) throw new Error('Configure a conexão com o Supabase.');
 
+    const statuses: ServiceOrderStatus[] =
+      status === 'em_diagnostico'
+        ? ['aberta', 'em_diagnostico', 'aguardando_aprovacao']
+        : [status];
+
     const { count, error } = await client
       .from('service_orders')
       .select('id', { count: 'exact', head: true })
       .eq('company_id', companyId)
-      .eq('status', status);
+      .in('status', statuses);
     if (error || count === null) throw new Error('Não foi possível carregar o indicador.');
     return count;
   }
@@ -583,6 +588,31 @@ export class ServiceOrders {
     if (error) throw new Error(error.message || 'Não foi possível consultar a senha do aparelho.');
     const credential = (data as OrderUnlockCredential[] | null)?.[0];
     return credential ?? null;
+  }
+
+  async deletePermanently(companyId: string, orderId: string): Promise<number> {
+    const client = this.supabase.client;
+    if (!client) throw new Error('Configure a conexão com o Supabase.');
+
+    const { data, error } = await client.rpc('delete_service_order_permanently', {
+      target_company_id: companyId,
+      target_order_id: orderId,
+    });
+
+    if (error) {
+      throw new Error(
+        error.code === 'P0001'
+          ? error.message
+          : error.message || 'Não foi possível excluir a ordem de serviço permanentemente.',
+      );
+    }
+
+    const result = (data ?? {}) as { number?: number; photo_paths?: string[] };
+    const paths = Array.isArray(result.photo_paths) ? result.photo_paths.filter(Boolean) : [];
+    if (paths.length) {
+      await client.storage.from('service-order-photos').remove(paths).catch(() => undefined);
+    }
+    return Number(result.number ?? 0);
   }
 
   async uploadPhotos(

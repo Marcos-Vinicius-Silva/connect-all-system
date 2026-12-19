@@ -1587,7 +1587,7 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                 }
               </button>
             }
-            @if (canCancelOrderStatus(order) && !cancelingOrderId()) {
+            @if (canCancelOrderStatus(order) && !cancelingOrderId() && !deletingOrderId()) {
               <button
                 type="button"
                 class="status-menu-action"
@@ -1597,6 +1597,30 @@ import { OrderQuotes } from '../../core/services/order-quotes';
                 <i class="bi bi-x-circle" aria-hidden="true"></i>
                 <span>Cancelar OS</span>
               </button>
+            }
+            @if (auth.isPlatformAdmin() && !cancelingOrderId() && !deletingOrderId()) {
+              <button
+                type="button"
+                class="status-menu-action"
+                role="menuitem"
+                (click)="beginOrderDeletion(order)"
+              >
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+                <span>Excluir OS permanentemente</span>
+              </button>
+            }
+            @if (deletingOrderId() === order.id) {
+              <div class="status-cancel-form">
+                <label>Excluir OS #{{ formatNumber(order.number) }} de forma definitiva? Esta ação apaga pagamentos, histórico e anexos.</label>
+                <button
+                  type="button"
+                  class="status-cancel-confirm ui-btn-danger"
+                  [disabled]="statusSavingId() === order.id"
+                  (click)="confirmOrderDeletion(order)"
+                >
+                  {{ statusSavingId() === order.id ? 'Excluindo…' : 'Confirmar exclusão permanente' }}
+                </button>
+              </div>
             }
             @if (cancelingOrderId() === order.id) {
               <div class="status-cancel-form">
@@ -1711,6 +1735,41 @@ import { OrderQuotes } from '../../core/services/order-quotes';
               (click)="quickDialog.close()"
               >Abrir detalhes e histórico</a
             >
+            @if (auth.isPlatformAdmin()) {
+              @if (!quickDeleteConfirm()) {
+                <button
+                  type="button"
+                  class="ui-btn ui-btn-danger"
+                  [disabled]="quickSaving()"
+                  (click)="quickDeleteConfirm.set(true)"
+                >
+                  <i class="bi bi-trash3" aria-hidden="true"></i>
+                  Excluir OS permanentemente
+                </button>
+              } @else {
+                <div class="status-cancel-form">
+                  <label>Confirmar exclusão definitiva da OS #{{ formatNumber(order.number) }}?</label>
+                  <div class="parts-actions">
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-danger"
+                      [disabled]="quickSaving()"
+                      (click)="deleteQuickOrder()"
+                    >
+                      {{ quickSaving() ? 'Excluindo…' : 'Sim, excluir agora' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn"
+                      [disabled]="quickSaving()"
+                      (click)="quickDeleteConfirm.set(false)"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              }
+            }
           </div>
         }
       }
@@ -1795,6 +1854,8 @@ export class ServiceOrdersPage {
   });
   readonly statusError = signal('');
   readonly cancelingOrderId = signal<string | null>(null);
+  readonly deletingOrderId = signal<string | null>(null);
+  readonly quickDeleteConfirm = signal(false);
   readonly cancelReason = signal('');
   readonly canManageQuick = computed(() => {
     const role = this.auth.activeMembership()?.role;
@@ -1896,6 +1957,7 @@ export class ServiceOrdersPage {
     this.quickOrder.set(order);
     this.printOrder.set(order);
     this.paymentOpen.set(false);
+    this.quickDeleteConfirm.set(false);
     this.quickFeedback.set(null);
     this.quickForm.reset({
       assignee: order.assigned_to ?? '',
@@ -1905,7 +1967,11 @@ export class ServiceOrdersPage {
   }
 
   canChangeOrderStatus(order: ServiceOrder): boolean {
-    return this.allowedOrderTransitions(order).length > 0 || this.canCancelOrderStatus(order);
+    return (
+      this.allowedOrderTransitions(order).length > 0 ||
+      this.canCancelOrderStatus(order) ||
+      this.auth.isPlatformAdmin()
+    );
   }
 
   availableStatusOptions(): ServiceOrderWorkflowStatus[] {
@@ -1959,6 +2025,7 @@ export class ServiceOrdersPage {
     this.paidDisabledReason.set('Verificando condições para confirmar o recebimento.');
     this.statusError.set('');
     this.cancelingOrderId.set(null);
+    this.deletingOrderId.set(null);
     this.cancelReason.set('');
     this.positionStatusMenu(order, trigger);
     const role = this.auth.activeMembership()?.role;
@@ -2106,10 +2173,68 @@ export class ServiceOrdersPage {
     }
   }
 
+  beginOrderDeletion(order: ServiceOrder): void {
+    if (!this.auth.isPlatformAdmin() || this.statusSavingId()) return;
+    this.cancelingOrderId.set(null);
+    this.deletingOrderId.set(order.id);
+    this.statusError.set('');
+    const trigger = this.document.querySelector<HTMLElement>(`[data-status-order="${order.id}"]`);
+    if (trigger) this.positionStatusMenu(order, trigger, true);
+  }
+
+  async confirmOrderDeletion(order: ServiceOrder): Promise<void> {
+    const company = this.auth.activeCompanyId();
+    if (!company || !this.auth.isPlatformAdmin() || this.statusSavingId()) return;
+    this.statusSavingId.set(order.id);
+    this.statusError.set('');
+    try {
+      await this.ordersService.deletePermanently(company, order.id);
+      if (company !== this.auth.activeCompanyId()) return;
+      this.orders.update((items) => items.filter((item) => item.id !== order.id));
+      this.closeStatusMenu();
+      this.error.set(false);
+      this.message.set(`OS #${this.formatNumber(order.number)} excluída permanentemente.`);
+    } catch (error) {
+      if (company === this.auth.activeCompanyId()) {
+        this.statusError.set(
+          error instanceof Error ? error.message : 'Não foi possível excluir a OS.',
+        );
+      }
+    } finally {
+      this.statusSavingId.set(null);
+    }
+  }
+
+  async deleteQuickOrder(): Promise<void> {
+    const order = this.quickOrder();
+    const company = this.auth.activeCompanyId();
+    if (!order || !company || !this.auth.isPlatformAdmin() || this.quickSaving()) return;
+    this.quickSaving.set(true);
+    this.quickFeedback.set(null);
+    try {
+      await this.ordersService.deletePermanently(company, order.id);
+      if (company !== this.auth.activeCompanyId()) return;
+      this.orders.update((items) => items.filter((item) => item.id !== order.id));
+      this.quickDialog()?.nativeElement.close();
+      this.error.set(false);
+      this.message.set(`OS #${this.formatNumber(order.number)} excluída permanentemente.`);
+    } catch (error) {
+      if (company === this.auth.activeCompanyId()) {
+        this.quickFeedback.set({
+          tone: 'error',
+          text: error instanceof Error ? error.message : 'Não foi possível excluir a OS.',
+        });
+      }
+    } finally {
+      this.quickSaving.set(false);
+    }
+  }
+
   closeStatusMenu(): void {
     this.statusMenuOrderId.set(null);
     this.statusMenuPosition.set(null);
     this.cancelingOrderId.set(null);
+    this.deletingOrderId.set(null);
     this.cancelReason.set('');
     this.statusError.set('');
   }
@@ -2130,7 +2255,11 @@ export class ServiceOrdersPage {
     const desiredHeight = Math.min(
       viewportHeight * 0.6,
       this.availableStatusOptions().length * 46 +
-        (expanded ? 154 : this.canCancelOrderStatus(order) ? 64 : 16),
+        (expanded
+          ? 168
+          : (this.canCancelOrderStatus(order) ? 56 : 0) +
+            (this.auth.isPlatformAdmin() ? 56 : 0) +
+            16),
     );
     const sidebar = this.document.querySelector<HTMLElement>('.sidebar')?.getBoundingClientRect();
     const menuRight = left + width;
@@ -2150,6 +2279,7 @@ export class ServiceOrdersPage {
     if (this.quickDialog()?.nativeElement.open) return;
     this.quickOrder.set(null);
     this.paymentOpen.set(false);
+    this.quickDeleteConfirm.set(false);
   }
 
   async saveQuickAssignment(): Promise<void> {
@@ -2325,24 +2455,15 @@ export class ServiceOrdersPage {
   );
 
   readonly statusCounts = computed(() => {
-    const queue = this.queueFilter();
-    const userId = this.auth.user()?.id;
     const counts: Partial<Record<ServiceOrderStatus, number>> = {};
-    for (const order of this.orders()) {
-      if (!this.matchesQueueStatus(queue, order.status)) continue;
-      if (!this.matchesQueueOrder(queue, order, userId)) continue;
-      const key: ServiceOrderStatus =
-        order.status === 'aberta' || order.status === 'aguardando_aprovacao'
-          ? 'em_diagnostico'
-          : order.status;
+    for (const order of this.baseFilteredOrders()) {
+      const key = this.canonicalStatus(order.status);
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
   });
 
-  readonly quickStatusTotal = computed(() =>
-    Object.values(this.statusCounts()).reduce((sum, count) => sum + (count ?? 0), 0),
-  );
+  readonly quickStatusTotal = computed(() => this.baseFilteredOrders().length);
 
   readonly orderSummary = computed(() => {
     const activeOrders = this.orders().filter(
@@ -2387,36 +2508,53 @@ export class ServiceOrdersPage {
     return true;
   }
 
-  readonly visibleOrders = computed(() => {
+  private canonicalStatus(status: ServiceOrderStatus): ServiceOrderStatus {
+    return status === 'aberta' || status === 'aguardando_aprovacao' ? 'em_diagnostico' : status;
+  }
+
+  private matchesSearchTerm(order: Pick<ServiceOrder, 'number' | 'device_model' | 'problem_description' | 'clients'>, term: string, number: string | undefined): boolean {
+    if (!term) return true;
+    const name = this.normalize(order.clients?.name ?? '');
+    const model = this.normalize(order.device_model ?? '');
+    const problem = this.normalize(order.problem_description ?? '');
+    const phone = order.clients?.phone?.replace(/\D/g, '') ?? '';
+    const digits = /^[\d().+\s-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+    return (
+      String(order.number) === number ||
+      name.includes(term) ||
+      model.includes(term) ||
+      problem.includes(term) ||
+      (!!digits && phone.includes(digits))
+    );
+  }
+
+  private readonly baseFilteredOrders = computed(() => {
     const queue = this.queueFilter();
     const userId = this.auth.user()?.id;
     const queueStatuses = this.queueStatuses();
-    const status = this.statusFilter();
     const term = this.normalize(this.orderSearch());
     const assignee = this.assigneeFilter();
     const overdueOnly = this.overdueOnly();
     const number = term.match(/^(?:os\s*#?\s*)?0*(\d+)$/)?.[1];
-    const matches = this.orders().filter((order) => {
-      if (!queueStatuses.includes(order.status) || (status && !this.matchesStatusFilter(order.status, status)))
-        return false;
+
+    return this.orders().filter((order) => {
+      const canonical = this.canonicalStatus(order.status);
+      if (!queueStatuses.includes(canonical)) return false;
       if (!this.matchesQueueOrder(queue, order, userId)) return false;
       if (assignee && (order.assigned_to ?? 'unassigned') !== assignee) return false;
       if (overdueOnly && queue !== 'overdue' && !this.overdue(order)) return false;
-      if (!term) return true;
-      const name = this.normalize(order.clients?.name ?? '');
-      const model = this.normalize(order.device_model ?? '');
-      const phone = order.clients?.phone?.replace(/\D/g, '') ?? '';
-      const digits = /^[\d().+\s-]+$/.test(term) ? term.replace(/\D/g, '') : '';
-      return (
-        String(order.number) === number ||
-        name.includes(term) ||
-        model.includes(term) ||
-        (!!digits && phone.includes(digits))
-      );
+      return this.matchesSearchTerm(order, term, number);
     });
+  });
+
+  readonly visibleOrders = computed(() => {
+    const status = this.statusFilter();
+    const matches = this.baseFilteredOrders().filter(
+      (order) => !status || this.matchesStatusFilter(order.status, status),
+    );
     const sort = this.sort();
     return sort === 'oldest' || (sort === 'default' && this.view() === 'board')
-      ? matches.reverse()
+      ? [...matches].reverse()
       : matches;
   });
   readonly pageCount = computed(() =>
@@ -2445,8 +2583,9 @@ export class ServiceOrdersPage {
     const statuses = filter ? [filter] : this.queueStatuses();
     const byStatus = new Map<ServiceOrderStatus, ServiceOrder[]>();
     for (const order of this.visibleOrders()) {
-      if (!byStatus.has(order.status)) byStatus.set(order.status, []);
-      byStatus.get(order.status)?.push(order);
+      const key = this.canonicalStatus(order.status);
+      if (!byStatus.has(key)) byStatus.set(key, []);
+      byStatus.get(key)?.push(order);
     }
     return statuses.map((status) => ({ status, orders: byStatus.get(status) ?? [] }));
   });
